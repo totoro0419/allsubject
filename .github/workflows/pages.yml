@@ -1,0 +1,42 @@
+name: Publish Allsubject
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: allsubject-pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify curriculum and answers
+        run: |
+          node tests/audit.cjs
+          python3 tests/verify_numbers.py
+          python3 tests/verify_challenges.py
+      - name: Prepare static app
+        run: |
+          mkdir public
+          cp index.html app.webmanifest *.css *.svg *.js rs-notes.md public/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
