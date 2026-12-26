@@ -47,6 +47,28 @@ export default function build(units){
 // demonstration, a question with feedback, then the board and the voiceover.
 // One spoken passage is paired with each change to the on-screen expression.
 // Keep the two practice rows in order; their indices are used in saved work.
+// Review cards can appear outside the lesson, without the example or diagram.
+const reviewQuestions = {
+ 'M03-0':'5で割っても7で割っても3余る数。まず何を引けば倍数の問題になる？',
+ 'M03-1':'5で割ると4余り、7で割ると6余る。どちらにも同じ数を足して割り切れるようにするには？',
+ 'M05-2':'同じ人数に配ると、一方は3枚不足、もう一方は8枚不足。必要枚数の差はどう出す？',
+ 'M06-eliminate':'りんごとみかんの単価を知りたい。個数の違う2枚のレシートで、一方の代金を消すには？',
+ 'M08-2':'行列に人が加わりながら、先頭から順に案内される。列が短くなるかは何を比べれば分かる？',
+ 'M10-pass':'列車の最後尾がトンネルの出口を通る瞬間、先頭は出口からどれだけ先にある？',
+ 'M11-2':'上ほど広い段つきの水槽に一定の割合で注ぐ。段を越えると水深と水量のグラフはそれぞれどう変わる？',
+ 'M15-net':'立方体の展開図に横一列の4面がある。左端の面と向かい合うのは左から何枚目？',
+ 'M16-1':'5人から2人を選ぶ。代表2人の場合と、部長・副部長の場合で、選んだ順を区別するのはどちら？',
+ 'M17-4':'2を足す、1を引く、を交互に繰り返す。999回後を考えるには、どこで区切る？'
+}
+const reviewAnswers = {
+ 'M03-0':'3を引く。残りは5でも7でも割り切れるので、35の倍数になる。0も候補に入る。',
+ 'M03-1':'1を足す。どちらの余りも次の倍数まであと1なので、35の倍数から1を引いた数を探す。',
+ 'M05-2':'8−3＝5枚。どちらも手持ちを超えた分なので、同じ側にある不足どうしの差を取る。',
+ 'M06-1':'人数が同じか、平均点が同じとき。人数も平均点も違えば、全員の平均は人数が多い組の平均に近づく。',
+ 'M15-net':'左から3枚目。帯を巻くと正面、右、奥、左の順になり、2枚先が向かい合う。',
+ 'M16-1':'部長と副部長を順に選ぶ場合。役割を交換すると別の結果になる。同じ代表なら順を逆にしても同じ組。',
+ 'M17-4':'2回で1組。1組で1増え、999回は499組と残り1回。最後に2を足すので初めより501増える。'
+}
 function compile(){
  const result=[]
  for(const script of [numbers,quantities,motion,geometry,logical,algebra]){
@@ -71,7 +93,7 @@ function compile(){
    ]
    const [q,a,b,c,reason,hint]=transfer,[q2,a2,why2,h,...more]=task
    const problems=[[q,a,reason,hint,'第一手',[b,c]],[q2,a2,why2,h,more[2]||'転移',null,...more.slice(0,2)]]
-   result.push({id,title,goal,scenes,example,problems,cards:[[goal,rule]]})
+   result.push({id,title,goal,scenes,example,problems,cards:[[reviewQuestions[id] ?? goal,reviewAnswers[id] ?? rule]]})
   }
  }
  return result
