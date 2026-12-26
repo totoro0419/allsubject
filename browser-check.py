@@ -32,6 +32,13 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  act('start')
  page.wait_for_selector('[data-act=star]')
  act('star')
+ page.locator('#scratch summary').click()
+ pad=page.locator('.pad')
+ pad.scroll_into_view_if_needed()
+ r=pad.bounding_box()
+ page.mouse.move(r['x']+13,r['y']+25);page.mouse.down();page.mouse.move(r['x']+130,r['y']+90,steps=15);page.mouse.up()
+ assert ev('state.strokes[location.hash].length')==1
+ act('undoPen');assert ev('state.strokes[location.hash].length')==0
  go('quiz/M01/0')
  page.fill('#response','60')
  act('judge')
@@ -68,7 +75,41 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  page.locator('[data-choice="0"]').click()
  go('lab/history')
  for i in range(4):page.locator('[data-i="'+str(i)+'"]').click()
- print('interactions ok')
+ go('set/0/0')
+ page.fill('#multiValue','6')
+ act('setJudge')
+ assert ev('state.events.at(-1).ok')
+ go('reading')
+ page.locator('#reader textarea').fill('読解の記録')
+ page.locator('#reader [data-action="reveal"]').click()
+ page.locator('#reader [data-action="retry"]').count()
+ assert ev('Object.values(state.reader).some(d=>d.text==="読解の記録")')
+ go('record')
+ assert ev('validRestore(JSON.parse(JSON.stringify(state)))')
+ with page.expect_download() as d2:act('backup')
+ go('quiz/M03/0')
+ page.fill('#response','7')
+ act('judge')
+ go('record')
+ with page.expect_file_chooser() as fc:act('restore')
+ fc.value.set_files(d2.value.path())
+ act('confirmRestore')
+ act('undoRestore')
+ assert ev("state.drafts.M030.ok")
+ ev("state.deck['M01-0']={i:-1,due:day()-1,rate:0}")
+ go('deck/due')
+ act('turn')
+ page.mouse.move(190,390);page.mouse.down();page.mouse.move(290,390,steps=4);page.mouse.up()
+ assert ev("pile.count===1")
+ assert ev('''()=>{let old=state.events;state.events=[{id:"M01",q:"試1",type:"演習",day:day()-1,i:0,ok:true},{id:"M01",q:"試2",type:"演習",day:day(),i:4,ok:true}];let r=rank("M01");state.events=old;return r===3}''')
+ assert ev('''()=>{for(let kind of ["basic","inverse","fraction"])for(let i=0;i<200;i++){
+ const [q,a]=generate(kind),n=q.match(/[0-9]+/g).map(Number);
+ if(kind==="inverse"){if((a+n[0])*n[1]!==n[2])return false}
+ else if(kind==="fraction"){let [top,bottom=1]=a.split('/').map(Number);if(top*n[1]*n[3]!==bottom*(n[0]*n[3]+n[2]*n[1]))return false}
+ else if(a!==(q.includes("÷")?n[0]/n[1]+n[2]:q.includes("−")?n[0]*n[1]-n[2]:n[0]*n[1]+n[2]*n[3]))return false
+ }return true}''')
+ print('interactions, swipe, mastery, generators, backup ok')
+ go('lab/lever')
  page.context.set_offline(True)
  page.reload()
  page.wait_for_selector('.lab')
@@ -76,7 +117,7 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  print('offline reload ok')
  for w in [360,390,768,1024,1366]:
   page.set_viewport_size({'width':w,'height':845})
-  result=ev("""()=>{let a=[],paths=['today','review','test','learn','learn/M','learn/J','learn/R','learn/E','learn/S','record','family','reading','drill',...Object.keys(labIds).map(x=>'lab/'+x),...units.map(u=>'unit/'+u.id)]; for(let path of paths){
+  result=ev("""()=>{let a=[],paths=['today','review','test','learn','learn/M','learn/J','learn/R','learn/E','learn/S','record','family','reading','drill','challenge','set/1/1',...Object.keys(labIds).map(x=>'lab/'+x),...units.map(u=>'unit/'+u.id)]; for(let path of paths){
    history.replaceState(null,'','#'+path);render();
    if(document.documentElement.scrollWidth>innerWidth+1)a.push(path)
    if(!main.innerText.trim()||main.innerText.includes('undefined'))a.push('empty:'+path)
