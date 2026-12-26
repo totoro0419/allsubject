@@ -17,6 +17,8 @@ const one=(id)=>films.find(l=>l.id===id)
 const must=(id,pattern)=>assert.match(one(id).scenes.at(-2).text,pattern,id)
 let scenes=0,ticks=0
 const models=new Set()
+const introductions=new Set()
+assert.equal(films.length,60)
 for(const u of env.units){
  assert.equal(targets[u.id].length,u.qs.length,u.id)
  for(const id of targets[u.id])assert(id.startsWith(u.id+'-')&&one(id),id)
@@ -31,7 +33,20 @@ for(const [key,q] of Object.entries(prompts)){
 for(const film of films){
  const {id,problems,cards}=film
  assert(problems.some(q=>q[4]==='第一手'),id)
- assert(film.scenes.some(s=>s.text===film.example),id)
+ const [intro,orient]=film.scenes
+ assert.equal(intro.title,'今日の問い',id)
+ assert.equal(intro.art[0],'opening',id)
+ assert.equal(intro.art[1],id)
+ assert(intro.art.slice(2).length===3&&intro.art.slice(2).every(x=>x.trim()),id)
+ assert(!introductions.has(intro.text),id+' repeated opening')
+ introductions.add(intro.text)
+ assert.equal(orient.title,'場面をつかむ',id)
+ assert.equal(orient.art.at(-1),0,id+' board orientation')
+ const qindex=film.scenes.findIndex(s=>s.question)
+ assert(qindex>3&&qindex<film.scenes.length-2,id)
+ assert.equal(film.scenes[qindex-1].title,'例題',id)
+ assert.equal(film.scenes[qindex-1].text,film.example,id)
+ assert.notEqual(film.scenes[qindex].question[4],film.scenes[qindex+1].text,id+' duplicated feedback')
  for(const [q,a,why,h,type,opt] of problems){
    assert(!qseen.has(q)&&a&&why&&h,id+' '+q)
    assert(type==='記述'?opt.length>=2:new Set([a,...opt]).size===3,id)
@@ -63,6 +78,24 @@ must('S12-children',new RegExp(String(309-213)+'万人'))
 must('S12-storm',new RegExp(String(32/2)+'個'))
 assert.equal([213,243,268,296,309].reduce((a,b)=>a+b),1329)
 assert.equal(one('S12-index').problems[1][1],(200-180)/200*100+'％')
+// The two-city chart needs both cities, without the answer before the checkpoint.
+for(const city of ['東京','新潟'])assert(draw(['rain',5],1).includes('>'+city+'<'))
+for(const reading of [180.9,59.7,2.5,5.4]){
+ assert(!draw(['rain',5],1).includes('>'+reading+'<'))
+ assert(draw(['rain',6],1).includes('>'+reading+'<'))
+}
+assert(!draw(['clocks',5],1).includes('月曜'))
+assert(draw(['clocks',6],1).includes('月曜 午後11時'))
+const pauseBoard=id=>draw(one(id).scenes.find(s=>s.question).art,1)
+assert(!pauseBoard('S04-height').includes('矢印は移動'))
+assert(pauseBoard('S02-river').includes('矢印は移動'))
+assert(!pauseBoard('S08-peace').includes('1972年'))
+assert(!pauseBoard('S08-war').includes('空襲の危険'))
+assert(pauseBoard('S07-open').includes('20束') && pauseBoard('S07-open').includes('40束'))
+assert(!pauseBoard('S07-open').includes('60束'))
+assert(draw(['exports',6],1).includes('60束')&&draw(['exports',6],1).includes('80束'))
+assert.equal(one('S03-stock').scenes.at(-2).art[0],'release')
+assert.equal(one('S03-city').scenes.at(-2).art[0],'density')
 const anchors=['180.9','59.7']
 const temps=['2.5','5.4']
 for(const [i,phase] of [2,3].entries()){

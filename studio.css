@@ -563,13 +563,6 @@ main.wrap:has(.studio) {
 .studio .sequence {
   min-height: 0;
 }
-.studio .prompt {
-  max-height: 86dvh;
-  overflow: auto;
-}
-.studio:has(.prompt[open]) .playbar {
-  pointer-events: none;
-}
 /* Course library */
 .library {
   max-width: 1090px;
@@ -963,4 +956,446 @@ main.wrap:has(.studio) {
 }
 .studio.playing .ruler {
   contain: layout paint;
+}
+
+/* During a question keep the material visible and reserve a separate column
+   for the exercise. Nothing in the teaching flow uses the dialog top layer. */
+.studio {
+  --rail: clamp(310px, 31vw, 445px);
+}
+.studio.has-panel .chapters,
+.studio.has-panel .after-film,
+.studio.has-panel [data-player='list'],
+.studio.has-panel .mobile-reference,
+.studio.reading-mode .mobile-reference {
+  display: none;
+}
+.studio.has-panel .theater {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rail);
+  align-items: start;
+  gap: clamp(14px, 2.2vw, 32px);
+}
+.studio.has-panel .viewport,
+.studio.has-panel:is(:fullscreen, .maximized) .viewport {
+  height: clamp(220px, min(54dvh, 36vw), 620px);
+}
+.studio.has-panel .surface {
+  display: block;
+  height: auto;
+}
+.studio.has-panel .projection {
+  container-type: inline-size;
+}
+.studio .prompt {
+  min-width: 0;
+  max-height: calc(100dvh - 98px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 8px 4px;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+.studio .prompt h2 {
+  margin: 3px 0 0;
+  line-height: 1.63;
+  font-size: clamp(1.07rem, 1.6vw, 1.3rem);
+  outline: none;
+}
+.prompt-label,
+.reference h2,
+.mobile-reference summary {
+  color: var(--c);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.prompt-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+}
+.prompt-label::before {
+  content: '';
+  width: 5px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.reference {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  max-height: 44%;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.reference p,
+.mobile-reference p,
+.problem-text,
+.prompt .feedback p {
+  line-height: 1.75;
+  font-size: 1rem;
+  margin: 5px 0 0;
+}
+.studio .problem-text {
+  margin-bottom: 10px;
+  padding: 0 0 13px;
+  color: #253f59;
+  border-bottom: 1px solid var(--line);
+}
+.studio .prompt .answers {
+  margin: 14px 0 12px;
+  gap: 9px;
+}
+.studio .answers button {
+  padding: 10px 12px;
+  line-height: 1.55;
+  font-weight: 550;
+  min-height: 50px;
+  color: #193754;
+  gap: 12px;
+}
+.studio .answers .choice-letter {
+  display: flex;
+  flex: 0 0 24px;
+  height: 24px;
+  font-size: 0.9rem;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--c);
+  background: var(--bg);
+  border-radius: 50%;
+}
+.studio .answers button.correct {
+  color: #006148;
+  border-color: #40a58d;
+  background: #e9faf4;
+}
+.studio .answers button.wrong {
+  color: #a33521;
+  opacity: 1;
+  background: #fff2ed;
+  border-color: #d8705c;
+}
+.studio .answers :is(.correct, .wrong) .choice-letter {
+  background: none;
+  color: inherit;
+  font-size: 1.24rem;
+}
+.studio .answers .outline:disabled:not(.wrong, .correct) {
+  opacity: 1;
+  color: var(--gray);
+  background: transparent;
+}
+.studio .feedback {
+  padding: 8px 0;
+}
+.studio .feedback:empty {
+  display: none;
+}
+.studio .feedback strong {
+  color: #00654e;
+}
+.prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.prompt-actions .link {
+  color: var(--c);
+  padding-inline: 7px;
+}
+.prompt-actions .primary {
+  padding: 10px 18px;
+}
+.prompt .follow {
+  flex-wrap: wrap;
+}
+.mobile-reference {
+  display: none;
+  margin: 8px 0 14px;
+  border-top: 1px solid var(--line);
+  padding: 12px 5px;
+}
+.mobile-reference summary {
+  cursor: pointer;
+  padding: 6px;
+}
+.studio:is(:fullscreen, .maximized) .mobile-reference {
+  display: block;
+}
+.studio .voice-note {
+  top: 6px;
+  bottom: auto;
+  max-width: 90%;
+  width: max-content;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+body:has(.studio) #toast {
+  bottom: auto;
+  top: 4px;
+}
+@container (max-width:530px) {
+  .playbar {
+    flex-direction: column;
+  }
+  .playbar > div {
+    gap: 7px;
+    width: 100%;
+    justify-content: space-evenly;
+  }
+}
+@media (max-width: 950px) {
+  .mobile-reference {
+    display: block;
+  }
+  .studio.has-panel {
+    --rail: clamp(270px, 37vw, 335px);
+  }
+  .studio.has-panel .console .playbar {
+    flex-direction: row;
+    justify-content: space-around;
+  }
+  .studio.has-panel .playbar > div {
+    width: auto;
+    gap: 4px;
+  }
+  .studio.has-panel .playbar > div + div > :not([data-player='full']) {
+    display: none;
+  }
+  .studio.has-panel .playbar > div + div {
+    margin-top: 0;
+  }
+  .studio .prompt {
+    max-height: calc(100dvh - 82px);
+  }
+}
+@media (max-width: 567px), (orientation: portrait) {
+  .studio.has-panel .theater {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .studio.has-panel .projection {
+    container-type: normal;
+  }
+  .studio.has-panel .viewport,
+  .studio.has-panel:is(:fullscreen, .maximized) .viewport {
+    height: clamp(154px, min(50vw, 36dvh), 510px);
+  }
+  .studio.has-panel .playbar {
+    justify-content: space-evenly;
+  }
+  .studio.has-panel .playbar .playkey {
+    width: 42px;
+    height: 42px;
+  }
+  .studio.has-panel .playbar > div {
+    gap: 4px;
+    width: auto;
+  }
+  .studio.has-panel .console {
+    padding: 0;
+  }
+  .studio.has-panel .ruler,
+  .studio.has-panel #seek {
+    height: 28px;
+  }
+  .studio.has-panel .captions {
+    min-height: 0;
+    font-size: 1rem;
+    padding: 8px 12px;
+  }
+  .studio .prompt {
+    padding: 10px 3px 24px;
+    max-height: none;
+    overflow: visible;
+    border-top: 1px solid var(--line);
+    margin-top: 6px;
+  }
+  .studio .prompt h2 {
+    margin: 8px 0 0;
+    line-height: 1.55;
+  }
+  .studio .prompt-label {
+    min-height: 24px;
+  }
+  .studio .prompt .answers {
+    margin: 10px 0;
+    gap: 6px;
+  }
+  .studio .prompt .answers button {
+    padding: 7px 12px;
+    min-height: 44px;
+  }
+  .studio .problem-text {
+    padding-bottom: 8px;
+    line-height: 1.6;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) and (min-width: 568px) {
+  .studio.has-panel .theater {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 41%);
+  }
+  .studio.has-panel .board-title {
+    padding: 0 6px;
+    min-height: 33px;
+  }
+  .studio.has-panel .board-title button {
+    min-height: 36px;
+    height: 36px;
+  }
+  .studio.has-panel .viewport,
+  .studio.has-panel:is(:fullscreen, .maximized) .viewport {
+    height: clamp(108px, calc(100dvh - 176px), 28vw);
+  }
+  .studio.has-panel .board {
+    min-height: 0;
+  }
+  .studio.has-panel .captions {
+    display: none;
+  }
+  .studio.has-panel .ruler,
+  .studio.has-panel #seek {
+    height: 26px;
+  }
+  .studio.has-panel .prompt {
+    max-height: calc(100dvh - 54px);
+    padding: 0 6px 5px;
+  }
+  .studio.has-panel .prompt h2 {
+    margin: 4px 0 6px;
+    font-size: 1rem;
+  }
+  .studio.has-panel .prompt-label {
+    min-height: 23px;
+  }
+  .studio.has-panel .prompt .answers {
+    gap: 6px;
+    margin: 6px 0;
+  }
+  .studio.has-panel .prompt .answers button {
+    padding: 6px 8px;
+    min-height: 42px;
+  }
+  .studio.has-panel .problem-text {
+    font-size: 0.94rem;
+    padding-bottom: 6px;
+  }
+  .studio.has-panel .feedback p {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 567px) and (orientation: landscape) {
+  .studio.has-panel .surface {
+    height: auto;
+  }
+  .studio.has-panel .console .playbar > div {
+    width: auto;
+    gap: 2px;
+  }
+}
+/* Keep text within short phone screens when an answer triggers a layout change. */
+.studio.has-panel .prompt .answers button span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio.has-panel:is(:fullscreen, .maximized) .mobile-reference,
+.studio.reading-mode:is(:fullscreen, .maximized) .mobile-reference {
+  display: none;
+}
+
+.playkey.restarting svg {
+  fill: none;
+  stroke-width: 2;
+}
+.studio.has-panel [data-player='replay'] {
+  display: none;
+}
+.studio.has-panel:is(:fullscreen, .maximized) [data-player='list'] {
+  display: none;
+}
+.studio.intro .captions p {
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0;
+  color: #425c76;
+  font-weight: 500;
+}
+.studio.intro .captions .spoken {
+  color: #102f50;
+  font-weight: 700;
+}
+@media (min-width: 951px) and (min-height: 551px) {
+  .studio.intro .captions {
+    font-size: clamp(1.03rem, 1.49vw, 1.3rem);
+    padding: 12px 3%;
+    line-height: 1.65;
+  }
+  .studio.intro .viewport {
+    height: clamp(160px, min(calc(100dvh - 318px), 52dvh, 39vw), 610px);
+  }
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .studio.intro .captions {
+    padding: 10px 12px;
+    line-height: 1.63;
+  }
+}
+
+.passage summary {
+  padding: 10px 1px;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 0.98rem;
+  color: var(--c);
+  cursor: pointer;
+}
+.passage > div {
+  max-height: 36dvh;
+  overflow: auto;
+  background: var(--bg);
+  padding: 0 14px 12px;
+  border-radius: 6px;
+}
+.passage > div p {
+  margin: 0;
+  line-height: 1.85;
+  font-size: 1.02rem;
+}
+.passage b {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--c);
+  margin-top: 12px;
+}
+@media (min-width: 568px) and (max-width: 659px) and (orientation: landscape) {
+  .studio.has-panel .theater {
+    grid-template-columns: minmax(0, 1fr) max(246px, 43%);
+    gap: 8px;
+  }
+  .studio.has-panel .console .playbar button {
+    width: 41px;
+    min-width: 40px;
+  }
+  .studio.has-panel .console .playbar > div {
+    gap: 0;
+  }
+}
+
+/* When the prompt already prints the whole utterance, avoid three copies
+   (evidence diagram, subtitle, prompt) of the same question. */
+.studio.has-panel.condensed .captions {
+  display: none;
+}
+@media (min-width: 951px) and (min-height: 551px) and (orientation: landscape) {
+  .studio.has-panel.condensed .viewport {
+    height: clamp(215px, min(calc(100dvh - 246px), 41vw), 665px);
+  }
 }

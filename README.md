@@ -8,7 +8,7 @@
 
 - 「学習」で教科・単元を選び、映像授業を再生します。画面の下の「自分で解く」で授業とつながる演習へ進みます。57単元・264授業、固定演習1021問、カード3056枚。各項目の内訳は教材台帳で確認できます。
 - [旅人算](https://totoro0419.github.io/allsubject/#watch/M10-meet) ・ [月の満ち欠け](https://totoro0419.github.io/allsubject/#watch/R10-moon) ・ [心情変化](https://totoro0419.github.io/allsubject/#watch/J07-text1) ・ [季節風と山の両側](https://totoro0419.github.io/allsubject/#watch/S02-wind)
-- 発問でいったん停止します。図を見直す、選んだ答えの理由を確かめる、章を移動する、原稿を読むといった操作ができます。端末に日本語の合成音声がないときは字幕で進みます。単元名を伏せた練習は「第一手を考える」から始めます。
+- 発問でいったん停止し、図の右か下に選択肢が出ます。長文の問いでは「本文を読み返す」を開けます。図を見直す、選んだ答えの理由を確かめる、章を移動する、原稿を読むといった操作ができます。端末に日本語の合成音声がないときは字幕で進みます。単元名を伏せた練習は「第一手を考える」から始めます。
 - 算数は図や差の考え方で学べます。一次方程式と連立方程式には独立した講義と別解があります。右上の設定から方程式を隠せます。
 - 「復習」のカードはタップで答えを表示。左は誤答、上は曖昧、右は正解。判定ボタンも使えます。漢字は読みと書きを別に記録します。
 - 「テスト」は教科、難度、時間、問題数を選択。記述は解答例との自己照合です。短答で別表記が正解と認識されない場合、通常演習では自己採点に変更できます。
@@ -48,6 +48,10 @@ node studio/social-verify.mjs
 python3 tests/movie-browser.py --boards
 python3 tests/playback.py
 python3 tests/upgrade.py
+python3 tests/upgrade-films.py
+python3 tests/questions.py --every
+QUESTION_VIEW=360x800 python3 tests/questions.py --every
+QUESTION_VIEW=800x360 python3 tests/questions.py --every
 python3 browser-check.py
 ```
 

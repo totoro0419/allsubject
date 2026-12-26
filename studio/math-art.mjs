@@ -24,20 +24,24 @@ const runner=(x,y,c,dir,t)=>{
 }
 function meet([stage],t){
   const q=ramp(t,0,.75), chase=stage===3, ex=stage>=4
-  let m=stage===0 ? 0 : stage===1 ? q : stage===2 ? 1 : stage===3 ? q : stage===4 ? 0 :
+  let m=stage===0 ? 0 : stage===1 ? q : stage===2 ? 1+2*ramp(t,.34,.74) : stage===3 ? q : stage===4 ? 0 :
     stage===5 ? q : stage===6 ? 1+5*q : 6
   // Opposite directions, then same direction. Marks are distances on the same scale.
   const D=chase?180:ex?840:420, a=ex?80:60, b=ex?60:80
   const scale=520/(chase?260:D), x=60+a*m*scale, end=60+D*scale, X=end+(chase?1:-1)*b*m*scale
   const gap=Math.max(0,D-m*(chase?a-b:a+b)), met=gap<.01
   const info=stage===0?'両端から同時に歩く':stage===1?'２人の間は、どれだけ縮む？':stage===2?'進んだ２色の分だけ近づく':chase?'同じ向きなら、前の人も進む':stage===4?'公園と駅を１本の線で結ぶ':stage===5?'まず、１分間だけ動かす':stage===6?'１分ごとに同じだけ縮む':'出会った場所で確かめる'
+  // Keep the runners on the track. Their feet meet at a single mark.
+  const offset=chase?0:Math.max(0,14-(X-x)/2)
+  const sum=stage===2? (met?'３分後　180 ＋ 240 ＝ 420 m':'60 ＋ 80 ＝ 140 m'):null
   return center(info)+ruler(60,end,111,D+' m',ink)+
+    (stage===2?line(320,126,320,217,faint,2,'5 6')+text(320,242,'真ん中',ink,21):'')+
     line(60,190,580,190,faint,5)+seq(11,i=>line(60+52*i,189,60+52*i,197,faint,2))+
     rect(60,184,x-60,12,blue)+rect(Math.min(X,end),184,Math.abs(end-X),12,green)+
-    runner(x,180,blue,1,m)+runner(X,met?122:180,green,chase?1:-1,m)+
+    runner(x-offset,180,blue,1,m)+runner(X+offset,180,green,chase?1:-1,m)+
     (met?dot(X,190,9,red):line(x,206,X,206,red,4))+
     text(50,245,'毎分'+a+' m →',blue,23,'start')+text(590,245,(chase?'':'← ')+'毎分'+b+' m'+(chase?' →':''),green,23,'end')+
-    center(stage===1||stage===4?'':stage===2?'60 ＋ 80 ＝ 140 m':met?'480 ＋ 360 ＝ 840 m':Math.round(m*10)/10+' 分後　　間は '+Math.round(gap)+' m',311,red)
+    center(stage===1||stage===4?'':stage===2?sum:met?'480 ＋ 360 ＝ 840 m':Math.round(m*10)/10+' 分後　　間は '+Math.round(gap)+' m',311,red)
 }
 function swap([stage],t){
   const q=ease(t,.08,.74), n=stage===1?q:stage===2?1:stage===3?0:stage===4?q:stage===5?1+5*q:stage>5?6:0
@@ -59,20 +63,38 @@ export default function draw([name,...args],t,lesson,i){
 const mass=s=>Array.from(s).reduce((n,z)=>n+(/[ -~]/.test(z)?.60:1),0)
 const fit=(s,size=28,w=592)=>Math.min(size,w/mass(s))
 const display=(s,y,c=ink,k=27)=>center(s,y,c,fit(s,k))
+// Wrap at phrase breaks, keeping quantities with their units. Neither this
+// opening nor the small demonstration borrows any numbers from the main example.
 function reading(s,t){
  const rows=[]
- for (const c of s){
-   if(!rows.length||mass(rows.at(-1))+mass(c)>20)rows.push('')
-   rows[rows.length-1]+=c
+ let row=''
+ for(const token of s.match(/[０-９0-9]+(?:[./][０-９0-9]+)*(?:km|cm[²³]?|m[²³]?|円|分|人|個|枚|度|歳|％)?|./gu)){
+   if(row && mass(row+token)>19 && !/[、。！？）」]/u.test(token)){
+     const cut=Math.max(row.lastIndexOf('。'),row.lastIndexOf('、'),row.lastIndexOf('？'))+1
+     if(cut && mass(row.slice(0,cut))>=11){
+       rows.push(row.slice(0,cut)); row=row.slice(cut)
+     }else{
+       rows.push(row); row=''
+     }
+   }
+   row+=token
  }
- let pos=20, out='', k=Math.min(28,260/rows.length)
- for(const [i,r] of rows.entries()){
-   const y=171+(i-(rows.length-1)/2)*(k+10)
-   const n=ramp(t*rows.length*1.42-i)
-   out+=line(pos,y+9,pos+n*mass(r)*k,y+9,sky,11)+text(pos,y,r,ink,k,'start')
- }
- return out
+ if(row)rows.push(row)
+ const k=Math.min(28,253/rows.length,...rows.map(r=>fit(r,28,568)))
+ return rows.map((r,i)=>{
+   const y=171+(i-(rows.length-1)/2)*(k+11)
+   const f=ramp(t*rows.length*1.32-i)
+   return line(35,y+8,35+f*mass(r)*k,y+8,sky,10)+text(35,y,r,ink,k,'start')
+ }).join('')
 }
+diagrams.demo=([rows],t)=>rows.map((s,i)=>{
+ const phase=ramp(t,i*.315,i*.315+.23),y=67+103*i,x=53
+ const guide=i?arrow(x,y-77,x,y-77+49*ease(t,i*.315-.14,i*.315),blue,3):''
+ if(i && t<i*.315)return i*.315-t<.14?guide:''
+ return guide+dot(x,y,18,i<2?blue:green)+text(x,y+8,i+1,white,22)+
+   line(90,y+18,90+phase*Math.min(490,mass(s)*26),y+18,i<2?sky:mint,9)+
+   text(90,y+9,s,i===2?green:ink,fit(s,28,516),'start')
+}).join('')
 // Leave every equality readable, even in a paused transition. Underline the
 // changing span rather than moving digits through one another. Keep ² and ³.
 function transform(a,b,t,y=303,maxWidth=568){
@@ -85,26 +107,21 @@ function transform(a,b,t,y=303,maxWidth=568){
  const focus=t<.44?ease(t,.03,.33):1-ease(t,.74,.96)
  return center(value,y,ink,k)+(focus>.01&&X>x?line(x,y+11,x+(X-x)*focus,y+11,t<.44?red:green,4):'')
 }
-function timeline(steps,m,t){
- let a=steps.slice(Math.max(0,m-2),m+1)
- const p=ease(t,.06,.73),d=64
- return a.map((s,i)=>display(s,43+i*d,i===a.length-1?blue:ink)).join('')+
- arrow(320,52+(a.length-1)*d,320,65+(a.length-1)*d+40*p,green,3)
-}
 function board([stage,steps],t,L){
  if(stage==='example')return reading(L.example,t)
- if(stage==='summary')return models[L.id](1,'summary')+line(38,248,602,248,'#c7dae9',2)+display(steps.at(-1),307,green,31)
- const [kind,i,n]=Array.isArray(stage)?stage:[stage,0,1]
- const progress=kind==='solve'?(i+t)/n:0
- const at=progress*(steps.length-1),m=Math.min(steps.length-2,Math.floor(at))
- const clock=kind==='solve'?at-m:0
+ if(L.id==='M07-percent'&&stage==='summary'){
+   return twoBars(100,120,20,-24,'増やす','引く')(t)+
+    text(280,90,'100円 ＋ 20円',white,22)+text(280,170,'120円 − 24円',white,22)+
+    display('120 − 24 ＝ 96円',305,green,31)
+ }
  const model=models[L.id]
- const top=model?model(kind==='solve'?ramp(progress,0,.84):kind==='idea'?.22*(i+t)/n:kind==='start'?.22*t:0,kind):
-   kind==='open'?reading(L.goal,t):kind==='idea'?reading(steps[0],t):timeline(steps,m,clock)
- if(!model&&kind==='open')return top
- if(!model&&kind==='idea')return top+display('どの量を比べる？',300,green,23)
- return top+line(38,248,602,248,'#c7dae9',2)+(kind==='solve'?transform(steps[m],steps[m+1],clock):
-  display(steps[0],307,blue,31))
+ const [kind,i,n]=Array.isArray(stage)?stage:[stage,0,1]
+ // Never advance to the next operation before its own narration. Models
+ // moving a point along a route keep their final position for the summary.
+ const progress=kind==='summary'?1:kind==='solve'?(i+ease(t,.06,.87))/n:0
+ const formula=kind==='solve'?transform(steps[i],steps[i+1],t):
+   display(kind==='summary'?steps.at(-1):steps[0],307,kind==='summary'?green:blue,31)
+ return model(progress,kind)+line(38,248,602,248,'#c7dae9',2)+formula
 }
 diagrams.board=board
 const models={}
@@ -183,7 +200,7 @@ Object.assign(models,{
  'M01-0':route(['11','28','112','100'],['−17','÷４','＋12'],true),
  'M01-1':p=>{const f=ease(p,.1,.8)
   return digit('720',91,120)+digit('÷８',228,120,blue)+digit('×５',358+130*f,120-52*Math.sin(Math.PI*f),green)+digit('÷９',488-130*f,120+52*Math.sin(Math.PI*f),blue)+line(182,180,282+120*f,180,blue,5)},
- 'M01-2':p=>seq(7,i=>rect(67+i*74,64,60,128,sky,blue,4)+rect(67+i*74,64,60,128*ease(p,i*.08,.9),blue,undefined,4)+text(97+i*74,136,'198',p>.8?white:ink,23))+center('１冊あたり ＋２円 で上から見積もる',38,ink,22),
+ 'M01-2':p=>seq(7,i=>rect(67+i*74,64,60,128,sky,blue,4)+rect(67+i*74,64,60,128*ease(p,i*.08,.9),blue,undefined,4)+rect(70+i*74,108,54,37,white,'none',3)+text(97+i*74,136,'198',ink,23))+center('１冊あたり ＋２円 で上から見積もる',38,ink,22),
  'M01-split':p=>{
   let f=ease(p,.2,.85)
   return center('１組に48個', 40,ink,24)+rect(70,83,185,72,sky,blue)+rect(255,83,325,72,mint,green)+digit('37組',162,127,blue)+digit('65組',418,127,green)+rect(570,83+72*f,10,72,sand,red)+text(554,211,'２組',red,22,'end')
@@ -218,8 +235,10 @@ Object.assign(models,{
  }),
  'M06-eliminate':p=>{let y=53*ease(p,.1,.74)
   return seq(3,i=>group(seq(i===2?3:2,j=>dot(130+43*j+(i===1?86:0),47,17,red))+seq(i===2?2:1,j=>dot(364+j*43+(i===1?43:0),47,17,green)),0,i===1?80-y*(80/53):i*80))},
- 'M07-percent':twoBars(200,230,30,-23,'初年','翌年'),
- 'M07-0':scale(3,5),
+ 'M07-percent':p=>twoBars(200,230,30,-23,'初年','翌年')(p)+
+   text(289,90,p<.23?'200人':'200人 ＋ 30人',white,22)+
+   text(289,170,p<.52?'230人':'230人 − 23人',white,22),
+ 'M07-0':p=>scale(3,5)(p)+text(237,44,'赤い玉',blue,22)+text(237,146,'白い玉',green,22),
  'M07-1':p=>bands([['定価',2400],['１回目',1800],['２回目',1620]])(p),
  'M07-product':p=>{let a=6-2*ease(p,.05,.85),b=48/a
   return rect(175,42,8*25,150,'none',faint)+rect(175,192-a*25,25*b,25*a,sky,blue)+text(175+12.5*b,200-a*12.5,'48 cm²',blue)},
@@ -229,7 +248,9 @@ Object.assign(models,{
  'M08-2':p=>seq(24,i=>dot(68+(i%12)*46,i<12?82:158,16,i<24-4*Math.floor(6*p)?blue:sky)),
  'M09-0':p=>{let f=ease(p,.1,.8)
   return rect(80,68,280,90,sky,blue)+rect(425-65*f,68,140,90,mint,green)+text(220,123,'200g',blue)+text(495-65*f,123,'100g',green)+seq(24,i=>dot(88+(i%12)*11+Math.floor(i/12)*(337-65*f),188,4,red))},
- 'M09-1':p=>line(320,45,320,214,ink)+rect(320-106*(1+p),88,106*(1+p),45,sky,blue)+rect(320,88,212,45,mint,green),
+ 'M09-1':p=>line(320,45,320,214,ink)+rect(320-106*(1+p),88,106*(1+p),45,sky,blue)+rect(320,88,212,45,mint,green)+
+    text(207,70,'４％の液',blue,23)+text(426,70,'10％の液',green,23)+
+    text(207,181,p<.05?'不足２g':p<.98?'不足を増やす':'不足４g',blue,22)+text(426,181,'余分４g',green,22),
  'M09-sale':bands([['原価',600],['定価',600,240],['売値',600,72]])
 })
 const angle=d=>d*Math.PI/180
@@ -265,7 +286,7 @@ const equiv=(p,x,y,k,n)=>{
 const ellipse=(x,y,rx,ry,c,f='none')=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" stroke="${c}" stroke-width="3"/>`
 Object.assign(models,{
  'M10-0':chase(60,100,12,480),
- 'M10-1':chase(80,120,6,400,true),
+ 'M10-1':p=>chase(80,120,6,400,true)(Math.min(1,2*p)),
  'M10-2':p=>twoBars(12,12,3,-3,'下り','上り')(p)+line(472.8,25,472.8,223,red,3,'6 6'),
  'M10-3':p=>group(dot(0,0,108,white,faint)+seq(12,i=>ray(0,0,99,i*30,faint,2))+dot(0,0,88,white)+
    arc(49,150+5*p,270+60*p,red)+ray(0,0,68,150+5*p,blue,7)+ray(0,0,92,-90+60*p,green,5)+dot(0,0,7),320,124)+text(129,131,'８時'+Math.round(10*p)+'分'),
@@ -274,12 +295,12 @@ Object.assign(models,{
    return rect(154,149,324,30,sky,blue)+seq(4,i=>rect(154+i*103,179,15,46,sky,blue))+ruler(154,478,68,'360 m')+
     rect(x,88,108,48,mint,green,6)+seq(3,i=>rect(x+11+i*31,97,23,15,green))+dot(x,147,6,red)+dot(x+108,147,6,blue)+line(154,142,x+108,142,blue,3)
  },
- 'M11-0':p=>tank(p,false),
+ 'M11-0':p=>tank(p,false)+text(310,35,'３cm',blue,22)+text(559,196,'１分',green,22),
  'M11-1':p=>{
   const x=93+420*p,a=210-120*p,b=30+60*p
   return axes(93,210,500,195)+text(49,125,'位置',ink,22)+text(557,238,'時刻',ink,22)+line(93,210,x,a,blue,5)+line(93,30,x,b,green,5)+line(x,a,x,b,red,5)+dot(x,a,7,blue)+dot(x,b,7,green)
  },
- 'M11-2':p=>tank(p,true),
+ 'M11-2':p=>tank(p<=1/3?p:Math.min(1,2*p-1/3),true),
  'M11-point':p=>{
    const h=Math.min(1,p*4,4-p*4),x=48+260*ramp(p,.25,.75),y=196-130*h
    return rect(48,66,260,130,white,faint)+poly([[48,196],[308,196],[x,y]])+line(x,y,x,196,red,3,'6 4')+
@@ -297,7 +318,7 @@ Object.assign(models,{
    group(arc(100,-145,-145+359*ease(p,0,.64),blue,3),240,120)+group(arc(100,35,35+359*ease(p,.15,.79),green,3),400,120)+
    point('Ａ',240,120)+point('Ｂ',400,120)+line(320,60,320,60+120*ease(p,.6,1),red,3)+text(343,154,'M',red,22),
  'M13-area':p=>equiv(p,79,233,408,340),
- 'M13-fan':p=>group(dot(0,0,102,white,faint)+arc(102,-90,-90+120*p)+poly([[0,0],[0,-102],...Array.from({length:30},(_,i)=>polar(102,-90+4*(i+1)*p))]),316,120),
+ 'M13-fan':p=>group(dot(0,0,102,white,faint)+poly([[0,0],[0,-102],...Array.from({length:30},(_,i)=>polar(102,-90+4*(i+1)*p))])+arc(102,-90,-90+120*p),316,120),
  'M13-0':p=>dot(138,121,72,mint)+rect(138,49,360*p,144,mint)+dot(138+360*p,121,72,sky,blue)+line(138,121,138+360*p,121,green,3,'5 6')+dot(138+360*p,121,5,blue)+ruler(138,498,233,'10 cm'),
  'M13-1':p=>group(group(rect(0,-116,116,116,sky,blue)+dot(116,0,7,red),0,0,-90*p)+arc(116,0,-90*p,red),320,210)+text(319,239,'Ａ',ink,22)+text(320+150*Math.cos(angle(p*90)),218-150*Math.sin(angle(p*90)),'Ｂ',red,22),
  'M14-0':p=>{
@@ -333,10 +354,10 @@ Object.assign(models,{
       return line(x,y,x+k*(X-x),y+k*(Y-y),red,4)})
  },
  'M15-view':p=>[[4,2],[1,3]].map((row,j)=>row.map((h,i)=>seq(h,k=>rect(201+55*i+(1-j)*150*(1-p),191-k*48,52,46,j?sky:mint,j?blue:green))).join('')).join('')+
-  text(244,34,'手前',blue,22)+text(403,34,'奥',green,22)
+  text(112,120,'手前',blue,22)+text(497,120,'奥',green,22)
 })
 function tree(n,third){
- const palette=[red,blue,green]
+ const palette=[red,blue,n===3?'#ba8400':green]
  let rows=[[null,0,0]]
  for(let i=0;i<n;i++){
   const next=[]
@@ -379,7 +400,7 @@ Object.assign(models,{
  'M16-0':tree(4,false),
  'M16-1':p=>seq(5,i=>dot(118+i*102,75,30,i?sky:mint,i?blue:green)+text(118+i*102,84,'ＡＢＣＤＥ'[i]))+
   text(118,155,'代表',green,22)+text(270+102*ease(p,.15,.85),163+42*Math.sin(p*Math.PI),'係Ｂ',blue,22)+text(372-102*ease(p,.15,.85),163-42*Math.sin(p*Math.PI),'係Ｃ',blue,22)+line(227,221,415,221,blue,3),
- 'M16-2':tree(3,true),
+ 'M16-2':p=>p<=.5?tree(3,true)(2*p):tree(3,false)(2/3+(p-.5)*2/3),
  'M16-grid':p=>seq(4,i=>line(151,210-i*60,475,210-i*60,faint)+line(151+i*108,30,151+i*108,210,faint))+
   seq(16,i=>{const x=i%4,y=Math.floor(i/4)
    return (x+y<=p*6?dot(151+x*108,210-y*60,19,sky,blue)+digit([1,1,1,1,1,2,3,4,1,3,6,10,1,4,10,20][i],151+x*108,219-y*60,blue):'')}),
@@ -389,23 +410,24 @@ Object.assign(models,{
    return axes(95,212,479,199)+text(60,218,Math.round(b),ink,22)+[95,100].map((v,i)=>rect(181+i*191,212-k*(v-b),100,k*(v-b),i?green:blue)+text(231+i*191,200-k*(v-b),v,i?green:blue)).join('')
  },
  'M17-2':p=>[10,10,15,20,95].map((v,i)=>{
-   const h=1.9*(v+(30-v)*ease(p,.15,.85))
+   const h=1.9*(v+(30-v)*(p<.5?ease(p,.07,.44):1-ease(p,.5,.8)))
    return rect(89+i*95,218-h,66,h,i==2?mint:sky,i===2?green:blue)+text(122+i*95,211-h,Math.round(h/1.9),ink,22)
  }).join('')+line(79,161,553,161,red,2,'6 7'),
  'M17-3':p=>seq(20,i=>{const x=88+(i%10)*51,y=70+Math.floor(i/10)*89,n=i+1
   return (n%3===0&&p>0?dot(x,y,20,sky,blue):'')+(n%5===0&&p>.5?rect(x-23,y-23,46,46,'none',green,4):'')+digit(n,x,y+9)
  }),
- 'M17-4':route(['０','２','１','３','２'],['＋２','−１','＋２','−１']),
+ 'M17-4':p=>route(['０','２','１','３','２'],['＋２','−１','＋２','−１'])(Math.min(1,3*p)),
  'M17-5':p=>place(p<.62?[1,0,2]:[1,1,0],3)(1)+(p<.62?dot(473-204*ease(p,.18,.62),186+24*Math.sin(p*Math.PI),8,red):''),
  'M17-logic':p=>['ABC','ACB','BAC','BCA','CAB','CBA'].map((s,i)=>{
   const x=137+184*(i%3),y=78+Math.floor(i/3)*86
-  return text(x,y,s,i<2&&p>.82?green:ink,30)+(i<2?'':line(x-41,y-11,x-41+82*ramp(p*5-i+2),y-11,red,5))
+  return text(x,y,s,i<2&&p>.82?green:ink,30)+(i<2?'':line(x-41,y-11,x-41+82*ramp(p*6-[0,0,0,1,4,2][i]),y-11,red,5))
  }).join(''),
  'E01-0':bands([['代金',720],['支払い',720,280]]),
  'E01-1':p=>{const w=75+125*ease(p,.1,.72)
    return ruler(120,520,85,'10個')+rect(120,100,w,52,sky,blue)+rect(120+w,100,400-w,52,mint,green)+digit('x',120+w/2,137)+digit('10−x',320+w/2,137)},
  'E01-2':route(['12km','12000m','200m','200x m'],['×1000','÷60','×x']),
- 'E02-0':coords(1,4),
+ 'E02-0':p=>line(47,148,593,148,faint,3)+seq(9,i=>line(64+64*i,136,64+64*i,160,faint,2)+text(64+64*i,196,i-6,ink,22))+
+   center('３×（−２）から７を足す',55,ink,25)+arrow(64,111,64+448*ease(p,.66,.98),111,blue,5),
  'E02-1':p=>group(transform('４−３＋２x','１＋２x',p,169))+display('４ − (３ − ２x)',66)+arrow(320,82,320,119,blue),
  'E03-0':equation(['７x−８','３x＋12'],['４x−８','12'],'−３x'),
  'E03-1':equation(['２x','８'],['０','０'],'×０'),
@@ -416,7 +438,130 @@ Object.assign(models,{
  'E05-0':p=>display('x ＋ y ＝ 10',66,blue)+display('x − y ＝ ４',124,green)+line(326,39,256,39+81*ease(p,.01,.78),red,3)+line(131,146,504,146,faint),
  'E05-1':equation(['x＋y','14'],['２x＋２y','28'],'×２'),
  'E06-0':p=>seq(8,i=>{const active=i<Math.floor(p*4)
-  return rect(61+i*66,67,58,81,active?mint:sky,active?green:blue,4)+text(90+i*66,116,active?100:60,ink,23)})+text(319,205,480+40*Math.floor(p*4)+'円',ink,24),
+  return rect(61+i*66,67,58,81,active?mint:sky,active?green:blue,4)+text(90+i*66,116,active?100:60,ink,23)})+text(319,205,(480+40*Math.floor(p*4))+'円'+(p===1?'　次は680円。660円を超える':''),ink,24),
  'E06-1':equation(['x＋２y','８'],['２x＋４y','16'],'×２'),
  'E06-2':equation(['２x＋y','260'],['４x＋２y','520'],'×２')
 })
+// Opening boards depict the situation before introducing any solution. The
+// spoken question stays in the caption. Its short focus line fits on one row.
+const pair=(left,right)=>()=>[left,right].map((v,i)=>{
+ const x=171+i*298
+ return rect(x-128,72,256,99,i?mint:sky,i?green:blue,8)+text(x,137,v,i?green:blue,fit(v,32,222))
+}).join('')
+const lead={
+ 'M01-0':['何を２倍した？',p=>route(['□','？','13'],['×２','＋３'])(1)],
+ 'M01-1':['２回分けると、何等分？',p=>seq(24,i=>dot(110+i%12*38,75+Math.floor(i/12)*78,13,i<12?blue:green))],
+ 'M01-2':['財布の中身で足りる？',pair('財布 95円','値札 98円')],
+ 'M01-split':['１箱減らすと何個減る？',pair('100箱','99箱')],
+ 'M02-0':['この２つは同じ時間？',pair('１時間30分','1.30時間')],
+ 'M02-1':['１Lの箱が何個入る？',.23],
+ 'M02-fraction':['合わせてピザ何枚分？',()=>[2,3].map((n,i)=>group(dot(0,0,94,white,faint)+
+   path('M0 0 L0 -94 A94 94 0 0 1 '+polar(94,-90+360/n)+' Z',i?green:blue,3,i?mint:sky)+
+   seq(n,j=>ray(0,0,94,-90+360*j/n,ink,2)),178+284*i,119)).join('')],
+ 'M03-0':['袋に入った数の共通点は？',pair('５個ずつ','８個ずつ')],
+ 'M03-1':['もう１班つくるには？',()=>seq(7,i=>dot(104+i*72,125,25,i<5?blue:white,blue))],
+ 'M03-gcd':['切る？　つなぐ？',twoBars(6,9,0,0,'６cm','９cm')],
+ 'M04-0':['10枚目は何列目？',p=>seq(4,i=>seq(i+1,j=>dot(209+j*65,40+i*54,17,i%2?green:blue)))],
+ 'M04-1':['木と木の間はいくつ？',()=>line(128,195,512,195,faint)+[147,493].map(x=>line(x,100,x,193,ink,10)+dot(x,87,47,mint,green)).join('')],
+ 'M04-2':['同じ曜日になる？',pair('７日後','７日目')],
+ 'M04-step':['３段目までに何回増えた？',p=>seq(3,i=>seq(7+i*4,j=>dot(320+(j-i*2-3)*33,55+i*64,11,i%2?green:blue)))],
+ 'M05-sum':['多い分はどこ？',twoBars(6,4,0,0,'兄','妹')],
+ 'M05-1':['誰を基準にしよう？',bands([['長女',7],['次女',6],['三女',4]])],
+ 'M05-age':['１年後も５倍かな？',p=>twoBars(40,8,1,1,'父','子')(p)+text(315,91,(p<.72?40:41)+'歳',white,23)+text(150,171,(p<.72?8:9)+'歳',white,23)],
+ 'M05-0':['余るときと足りないとき',.01],
+ 'M05-2':['両方とも足りないとき',bands([['手持ち',10],['２枚不足',10,2],['５枚不足',10,5]])],
+ 'M06-1':['２人を同じ点にするなら？',twoBars(40,80,0,0,'40点','80点')],
+ 'M06-2':['名簿を足すと何人分？',()=>dot(241,120,106,sky,blue)+group(dot(399,120,106,mint,green),0,0,0,.7)+text(216,128,'図書')+text(424,128,'放送')+dot(320,120,13,red)],
+ 'M06-eliminate':['１個の値段は分かる？',0],
+ 'M07-percent':['100円に戻るかな？',pair('２割増し','その後２割引き')],
+ 'M07-0':['袋を増やすと比は変わる？',p=>seq(4,j=>rect(57+j*136,56,113,125,white,faint,9)+seq(5,i=>dot(81+j*136+(i<2?15+33*i:(i-2)*33),i<2?100:143,12,i<2?red:white,ink)))],
+ 'M07-1':['100円の品ならいくら払う？',pair('値札100円','２割５分引き')],
+ 'M07-product':['同じ面積を保つには？',.25],
+ 'M08-back':['本全体は何ページ？',()=>strip(2,2,1)+text(190,131,'読んだ分')+text(450,131,'残り30ページ')],
+ 'M08-0':['一緒に進めるとき、何を足す？',pair('１日に３枚','１日に２枚')],
+ 'M08-1':['同じ金額を払うと？',twoBars(600,400,-100,-100,'兄','弟')],
+ 'M08-2':['列は何人分短くなる？',pair('７人が入店','３人が並ぶ')],
+ 'M09-0':['混ぜたら濃さは真ん中？',pair('うすい食塩水','濃い食塩水')],
+ 'M09-1':['どちらを多く混ぜる？',pair('４％の液','10％の液')],
+ 'M09-sale':['値引きしたら利益は？',pair('仕入れた金額','売った金額')],
+ 'M10-0':['２人の間は何m縮む？',0],
+ 'M10-1':['兄が立ち止まると？',.72],
+ 'M10-2':['流れの速さを見抜くには？',.7],
+ 'M10-3':['短い針は８ぴったり？',.38],
+ 'M10-pass':['最後の車両も渡り切った？',.75],
+ 'M11-0':['水面が高くなるのは？',()=>path('M125 45 V198 H209 V45')+path('M319 96 V198 H565 V96')+text(166,233,'コップ')+text(438,233,'お皿')],
+ 'M11-1':['歩いた距離と位置は同じ？',()=>line(65,158,575,158,faint,7)+runner(167,153,blue,1,0)+runner(473,153,green,-1,0)+ruler(65,167,203,'100m')+ruler(473,575,203,'100m')],
+ 'M11-2':['グラフはどこで曲がる？',.13],
+ 'M11-point':['形が変わると面積は？',.34],
+ 'M12-0':['１周で何度回る？',p=>rect(236,38,168,168,sky,blue)+dot(236+168*p,38,10,green)],
+ 'M12-1':['離れた２つの角を集めるには？',0],
+ 'M12-fold':['折り目はどこを通る？',0],
+ 'M13-area':['高さはどこで測る？',.94],
+ 'M13-fan':['外側と周りは同じ長さ？',1],
+ 'M13-0':['スタンプが通った面積は？',.55],
+ 'M13-1':['赤い点はどんな線を描く？',.32],
+ 'M14-0':['コピーで辺はどう伸びる？',.34],
+ 'M14-1':['向きが変わると、どの辺が対応？',.58],
+ 'M14-area':['２倍に拡大すると面積は？',()=>rect(112,123,84,84,sky,blue)+rect(324,39,168,168,mint,green)],
+ 'M14-shadow':['木に登らず高さを測れる？',.72],
+ 'M15-net':['組み立てると、どこと向かい合う？',.24],
+ 'M15-0':['回した中心に何ができる？',.12],
+ 'M15-1':['切り口はどんな形？',0],
+ 'M15-view':['正面からは何段見える？',()=>[2,3].map((n,j)=>seq(n,i=>rect(171+224*j,175-56*i,56,56,j?mint:sky,j?green:blue))).join('')],
+ 'M16-0':['１つおきなら同じ色でもいい？',()=>seq(4,i=>rect(136+92*i,82,92,92,i===0?red:i===1?blue:white,ink))+text(366,140,'？')],
+ 'M16-1':['同じ係なら別の組？',pair('Ｂ、次にＣ','Ｃ、次にＢ')],
+ 'M16-2':['最後の色はどう選ぶ？',()=>seq(3,i=>rect(182+92*i,82,92,92,i===0?red:i===1?blue:white,ink))+text(412,140,'？')],
+ 'M16-grid':['道順を漏れなく数えるには？',0],
+ 'M17-0':['２本ずつ束ねると？',p=>seq(12,i=>line(78+i*39+Math.floor(i/2)*10,57,78+i*39+Math.floor(i/2)*10,188,Math.floor(i/2)%2?green:blue,13))],
+ 'M17-1':['棒の長さも値も２倍？',0],
+ 'M17-2':['平均は真ん中の人？',0],
+ 'M17-3':['２つの印が付く数は？',.02],
+ 'M17-4':['２歩進んで１歩戻ると？',.13],
+ 'M17-5':['３つ集まったら？',()=>seq(3,i=>dot(216+104*i,122,34,i===2?green:blue))],
+ 'M17-logic':['順位は１通りに決まる？',0],
+ 'E01-0':['値段が分からなくても式にできる？',pair('１冊 ？円','４冊 ？円')],
+ 'E01-1':['どちらも同じ文字を使える？',0],
+ 'E01-2':['１分で何m進む？',pair('速さは時速','時間は分')],
+ 'E02-0':['ここから右に７進むと？',p=>line(47,148,593,148,faint,3)+
+   seq(9,i=>line(64+64*i,136,64+64*i,160,faint,2)+text(64+64*i,196,i-6,ink,22))+
+   seq(3,i=>{
+     const x=448-i*128,f=ramp(3*p-i)
+     return f>0?arrow(x,111,x-116*f,111,blue,5)+text(x-59,79,'−２',blue,25):''
+   })+dot(448-384*p,148,8,red)],
+ 'E02-1':['何枚が手元に残る？',pair('３枚渡す','２枚戻る')],
+ 'E03-0':['つり合いを保つには？',()=>line(95,144,545,144,ink,5)+poly([[320,148],[254,209],[386,209]],blue,sky)+seq(2,i=>seq(3,j=>rect(108+255*i+59*j,84,53,53,i?mint:sky,i?green:blue)))],
+ 'E03-1':['元の点数を取り戻せる？',pair('３点 × ０','４点 × ０')],
+ 'E04-0':['どちらも整数にするには？',p=>group(strip(3,3,1),0,-45)+group(strip(4,4,1),0,55)],
+ 'E04-1':['小数点をなくすには？',pair('0.2倍','何組集める？')],
+ 'E04-2':['２cmは全体のどれだけ？',p=>group(strip(4,4,1),0,-45)+group(strip(3,3,1),0,55)],
+ 'E04-3':['両方に共通の金額は？',pair('４個なら余る','７個なら不足')],
+ 'E05-0':['両方を満たす組は？',pair('合計10個','差は４個')],
+ 'E05-1':['２倍したら新しい手がかり？',pair('合わせて14個','２倍して28個')],
+ 'E06-0':['切手は何枚ずつなら買える？',0],
+ 'E06-1':['両方の記録が成立する？',pair('１組８個','２組18個？')],
+ 'E06-2':['ペンの代金だけを取り出すには？',pair('ペン２本と消しゴム１個','ペン３本と消しゴム２個')]
+}
+diagrams.opening=(_,t,L)=>{
+ if(L.id==='M10-meet'){
+   const k=ease(t,.1,.75),x=100+64*k,X=540-88*k
+   return center('出会うのはどこ？',61,ink,34)+line(79,186,561,186,faint,5)+runner(x,181,blue,1,k)+runner(X,181,green,-1,k)+
+     arrow(x+24,160,x+77,160,blue,4)+arrow(X-24,160,X-91,160,green,4)+line(320,114,320,207,faint,2,'4 5')+
+     text(320,250,'道の真ん中',ink,25)+text(540,250,'速い人',green,25)
+ }
+ if(L.id==='M06-swap')return swap([0],t)
+ const [focus,view]=lead[L.id]
+ const visual=typeof view==='number'?models[L.id](view):view(ease(t,.05,.85))
+ return visual+display(focus,305,ink,29)
+}
+
+// Twelve pencils form one group of eight and one of four, read from the left.
+diagrams.binaryBundles=(_,t)=>{
+ const bits=[1,1,0,0]
+ return seq(4,i=>{
+   const x=110+i*140,n=8>>i,col=i?green:blue
+   const known=t>.24+i*.16
+   return text(x,47,n+'本の位',ink,23)+rect(x-59,65,118,121,white,faint,7)+
+    seq(n*bits[i],j=>line(x-43+j%4*28,82+53*Math.floor(j/4),x-43+j%4*28,117+53*Math.floor(j/4),col,10))+
+    text(x,237,known?bits[i]:'？',known?blue:faint,35)
+ })+display(t>.81?'12本 → 二進法で １１００':'８本 ＋ ４本 ＝ 12本',304,ink,29)
+}

@@ -84,9 +84,21 @@ const Cinema = (() => {
     const parts = text.match(/[^。！？!?\n]+[。！？!?\n]*[」』）]?|[。！？!?\n]+/gu) || [text]
     const out = []
     for (let s of parts) {
-      while (s.length > 52) {
-        let n = Math.max(s.lastIndexOf('、', 50), s.lastIndexOf('。', 50)) + 1
-        if (n < 16) n = 46
+      while (s.length > 50) {
+        // Prefer clause endings. Do not sever a number, unit or short quotation.
+        const cuts = [
+          ...s
+            .slice(0, 48)
+            .matchAll(
+              /、|」|』|けれども|けれど|ならば|なので|だから|すると|ために|について|では|には|から|まで|ので|[はがをにでとやもへ]/gu,
+            ),
+        ]
+        const candidates = cuts
+          .map((m) => ({ i: m.index + m[0].length, p: m[0] === '、' ? 3 : m[0].length > 1 ? 2 : 1 }))
+          .filter((o) => o.i >= 14 && s.length - o.i >= 7 && !/[」』）、。]/.test(s[o.i]))
+        const best = candidates.sort((a, b) => b.p - a.p || b.i - a.i)[0]
+        let n = best?.i || 41
+        if (!best) while (n > 24 && /[0-9０-９a-zA-Z.℃％%／/]/.test(s[n])) n--
         out.push(s.slice(0, n))
         s = s.slice(n)
       }
@@ -116,6 +128,17 @@ const Cinema = (() => {
     const cue = tl.points.find((x) => x.end > t) || tl.points.at(-1)
     const scene = tl.chapters[cue.i]
     return { cue, scene, t: squeeze((t - scene.start) / (scene.end - scene.start), 0, 1) }
+  }
+  function restoreTime(film, tl, record) {
+    const at = +record.at || 0
+    if (!film.legacy?.length || record.revision === 2 || at <= 0) return squeeze(at, 0, tl.total)
+    const old = film.legacy,
+      i = old.findIndex(([end]) => end > at)
+    if (i < 0) return tl.total
+    const start = old[i - 1]?.[0] || 0,
+      [end, index] = old[i],
+      chapter = tl.chapters[index]
+    return chapter.start + ((at - start) / (end - start)) * (chapter.end - chapter.start)
   }
   // Update changed attributes while a scene moves. Rebuild on any change to text,
   // element order or attribute structure, and always rebuild after a seek.
@@ -226,7 +249,7 @@ const Cinema = (() => {
     const controller = new AbortController(),
       listen = (node, type, fn) => node.addEventListener(type, fn, { signal: controller.signal })
     let time =
-      Number.isInteger(+jumpTo) && chapters[+jumpTo] ? chapters[+jumpTo].start : squeeze(+p.at || 0, 0, total)
+      Number.isInteger(+jumpTo) && chapters[+jumpTo] ? chapters[+jumpTo].start : restoreTime(lesson, tl, p)
     let rate = [0.75, 1, 1.25, 1.5, 2].includes(state.speed) ? state.speed : 1
     let playing = false,
       frame = 0,
@@ -244,11 +267,22 @@ const Cinema = (() => {
       serial = 0,
       speaking = false,
       deadline = 0
+    const exampleAt = chapters.findIndex(
+      (s) => s.example || s.title.includes('例題') || s.text === lesson.example,
+    )
     const btnAt = (x) => local('[data-player="' + x + '"]')
     const practice = link('quiz/' + unit + '/' + info.qi, '自分で解く ' + ic('arrow', 18), 'primary')
     const ordered = Object.values(films).filter((f) => f.unit === unit),
       next = ordered[ordered.indexOf(info) + 1]
     const reader = id.match(/-textbook(\d+)$/)
+    const sourceText = reader
+      ? '<details class="passage"><summary>本文を読み返す</summary><div>' +
+        chapters
+          .filter((s) => s.art[0] === 'paragraph' && !s.art[2])
+          .map((s) => '<p><b>' + esc(s.title) + '</b>' + esc(s.text) + '</p>')
+          .join('') +
+        '</div></details>'
+      : ''
     const onward =
       '<div class="flex follow">' +
       practice +
@@ -279,18 +313,22 @@ const Cinema = (() => {
        </div>
      </div>
     </div>
+    <aside class="prompt" aria-label="授業の問い" hidden></aside>
     <aside class="chapters">
+     <section class="reference" hidden><h2>例題</h2><p>${esc(lesson.example)}</p>${sourceText}</section>
      <div class="chapter-top"><h2>チャプター</h2>${key('hide', '閉じる', 'close')}</div>
      <div class="sequence">${chapters.map((s) => '<button data-player="go" data-pos="' + s.i + '"><time>' + format(s.start) + '</time><span>' + esc(s.title) + '</span>' + (s.question ? '<b aria-label="発問">?</b>' : '') + '</button>').join('')}</div>
     </aside>
-   </div><article class="transcript" hidden></article>
+   </div>
+   <details class="mobile-reference" hidden><summary>例題を読み返す</summary><p>${esc(lesson.example)}</p>${sourceText}</details>
+   <article class="transcript" hidden></article>
    <div class="after-film"><div><small>この授業の目標</small><p>${esc(goal)}</p></div>${onward}</div>
-   <dialog class="prompt"></dialog><div class="voice-note" role="status"></div>`
+   <div class="voice-note" role="status"></div>`
     const board = local('.board'),
       seek = local('#seek'),
       cap = local('.captions'),
-      prompt = local('dialog'),
-      read = local('article')
+      prompt = local('.prompt'),
+      read = local('.transcript')
     const setPressed = (x, v) => btnAt(x).setAttribute('aria-pressed', !!v)
     const captionOn = () => {
       cap.hidden = !!state.noSubs
@@ -356,6 +394,15 @@ const Cinema = (() => {
     function checkpoint() {
       if (!alive) return
       p.at = time
+      p.revision = 2
+      if (pending == null) delete p.checkpoint
+      else
+        p.checkpoint = {
+          i: pending,
+          order: Array.from(prompt.querySelectorAll('[data-option]'), (b) => +b.dataset.option),
+          pick: prompt.querySelector('[data-player="answer"][aria-pressed="true"]')?.dataset.option,
+        }
+
       p.updated = Date.now()
       state.lastFilm = id
       lastSave = performance.now()
@@ -377,11 +424,35 @@ const Cinema = (() => {
         )
           seq.scrollTop = target.offsetTop - 50
         board.setAttribute('aria-label', scene.title + '。' + scene.text)
+        const inExample = exampleAt >= 0 && scene.i >= exampleAt && scene.i < chapters.length - 1
+        local('.reference').hidden = local('.mobile-reference').hidden = !inExample
+        host.classList.toggle('intro', scene.i === 0)
+        cap.scrollTop = 0
+        local('.viewport').scrollTo(0, 0)
         force = true
       }
       if (cue !== at.cue || force) {
         cue = at.cue
-        cap.textContent = cue.text
+        if (scene.i === 0) {
+          // Keep the opening question visible between utterances.
+          const parts = tl.points.filter((p) => p.i === 0)
+          cap.innerHTML =
+            '<p>' +
+            parts
+              .map((p) => '<span' + (p === cue ? ' class="spoken"' : '') + '>' + esc(p.text) + '</span>')
+              .join('') +
+            '</p>'
+          const focus = cap.querySelector('.spoken')
+          cap.scrollTop = 0
+          if (cap.scrollHeight > cap.clientHeight && !cap.hidden) {
+            const line = focus.getBoundingClientRect(),
+              box = cap.getBoundingClientRect()
+            if (line.bottom > box.bottom) cap.scrollTop = Math.max(0, line.top - box.top - 6)
+          }
+        } else {
+          cap.textContent = cue.text
+          cap.scrollTop = 0
+        }
       }
       if (force || time !== lastDraw) {
         const svg = draw(scene.art, at.t, lesson, scene.i)
@@ -401,8 +472,10 @@ const Cinema = (() => {
       const b = btnAt('play'),
         s = playing ? '一時停止' : time >= total ? '最初から再生' : '再生'
       b.innerHTML = ic(playing ? 'pause' : time >= total ? 'replay' : 'play', 24)
-      b.title = s
-      b.setAttribute('aria-label', s)
+      b.title = pending == null ? s : 'この場面を見直す'
+      if (pending != null) b.innerHTML = ic('replay', 22)
+      b.classList.toggle('restarting', pending != null || time >= total)
+      b.setAttribute('aria-label', b.title)
       host.classList.toggle('playing', playing)
     }
     function pause() {
@@ -413,12 +486,17 @@ const Cinema = (() => {
       checkpoint()
     }
     function play() {
-      if (playing || textMode || prompt.open) return
+      if (playing || textMode) return
       if (pending != null) {
-        ask(pending)
+        // Replay the scene instead of cycling through a blocking dialog.
+        jumpTime(scene.start, true)
+        checkpoint()
         return
       }
-      if (time >= total) time = 0
+      if (time >= total) {
+        time = 0
+        clearPanel()
+      }
       playing = true
       last = performance.now()
       paint()
@@ -453,8 +531,13 @@ const Cinema = (() => {
       frame = requestAnimationFrame(tick)
     }
     function jumpTime(value, resume = playing) {
+      if (!prompt.hidden) {
+        if (host.matches(':fullscreen,.maximized')) host.scrollTop = 0
+        else if (host.getBoundingClientRect().top < -8)
+          host.scrollIntoView({ block: 'start', behavior: 'instant' })
+      }
       pending = null
-      if (prompt.open) prompt.close()
+      clearPanel()
       playing = false
       cancelAnimationFrame(frame)
       hush()
@@ -463,30 +546,111 @@ const Cinema = (() => {
       control()
       if (resume && time < total) play()
     }
-    function ask(i) {
-      const [q, a, x, y, why] = chapters[i].question
+    function clearPanel() {
+      prompt.hidden = true
+      prompt.replaceChildren()
+      host.classList.remove('questioning', 'has-panel', 'completed', 'condensed')
+      btnAt('list').disabled = false
+      cap.hidden = !!state.noSubs
+    }
+    function showPanel(isQuestion) {
+      host.classList.remove('outline-open')
+      host.classList.add('has-panel')
+      host.classList.toggle('questioning', isQuestion)
+      host.classList.toggle('completed', !isQuestion)
+      prompt.hidden = false
+      btnAt('list').disabled = true
+      prompt.scrollTop = 0
+      if (host.matches(':fullscreen,.maximized')) host.scrollTop = 0
+      else if (host.getBoundingClientRect().top < -8)
+        host.scrollIntoView({ block: 'start', behavior: 'instant' })
+      const heading = prompt.querySelector('h2')
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+      control()
+    }
+    function ask(i, saved = {}) {
+      const [q] = chapters[i].question
+      const order =
+        Array.isArray(saved.order) &&
+        saved.order.length === 3 &&
+        [1, 2, 3].every((n) => saved.order.includes(n))
+          ? saved.order
+          : shuffle([1, 2, 3])
+      pending = i
+      const statement = exampleAt >= 0 && i >= exampleAt ? lesson.example : scene.text
+      const context = statement === q ? '' : '<p class="problem-text">' + esc(statement) + '</p>'
       prompt.innerHTML =
-        '<div class="row"><small>ここで考えよう</small>' +
-        key('peek', '図を見直す', 'close') +
-        '</div><h2>' +
+        context +
+        sourceText +
+        '<div class="prompt-label">ここで考えよう</div>' +
+        '<h2>' +
         esc(q) +
         '</h2><div class="answers">' +
-        shuffle([a, x, y])
-          .map((v) => '<button data-player="answer" class="outline">' + esc(v) + '</button>')
+        order
+          .map(
+            (index, j) =>
+              '<button data-player="answer" class="outline" aria-label="' +
+              esc(chapters[i].question[index]) +
+              '" data-option="' +
+              index +
+              '" aria-pressed="false"><span class="choice-letter" aria-hidden="true">' +
+              ['ア', 'イ', 'ウ'][j] +
+              '</span><span>' +
+              esc(chapters[i].question[index]) +
+              '</span></button>',
+          )
           .join('') +
-        '</div><div class="feedback" role="status"></div>' +
-        key('carry', '先へ進む', null, '先へ進む', 'link')
-      prompt.showModal()
+        '</div><div class="feedback" role="status"></div><div class="prompt-actions">' +
+        key('replay-question', '問いの前から見直す', 'replay', '見直す', 'link') +
+        key('carry', '答えずに進む', null, '答えずに進む', 'link') +
+        '</div>'
+      showPanel(true)
+      if (statement === scene.text || q === scene.text) host.classList.add('condensed')
+      if ([1, 2, 3].includes(+saved.pick)) gradeChoice(+saved.pick, false)
+      checkpoint()
+    }
+    function gradeChoice(pick, record = true) {
+      if (pending == null || prompt.hidden || prompt.querySelector('button[disabled]')) return
+      const q = chapters[pending].question,
+        ok = pick === 1
+      for (const btn of prompt.querySelectorAll('[data-player=answer]')) {
+        const n = +btn.dataset.option
+        btn.disabled = true
+        btn.setAttribute('aria-pressed', n === pick)
+        btn.classList.toggle('correct', n === 1)
+        btn.classList.toggle('wrong', n === pick && !ok)
+        if (n === 1 || n === pick) btn.querySelector('.choice-letter').textContent = n === 1 ? '○' : '×'
+      }
+      const feedback = prompt.querySelector('.feedback')
+      feedback.innerHTML =
+        '<strong>' + (ok ? '正解' : '正解は「' + esc(q[1]) + '」') + '</strong><p>' + esc(q[4]) + '</p>'
+      if (record) log(unit, ok, q[0], '授業の発問', { film: id, scene: pending, revision: 2 })
+      const carry = btnAt('carry')
+      carry.className = 'primary'
+      carry.textContent = '解説に進む'
+      carry.setAttribute('aria-label', carry.textContent)
+      if (record) {
+        carry.focus({ preventScroll: true })
+        const r = prompt.getBoundingClientRect(),
+          end = carry.getBoundingClientRect().bottom
+        if (end > r.bottom)
+          prompt.scrollTop += Math.min(end - r.bottom + 10, feedback.getBoundingClientRect().top - r.top)
+        if (r.left < local('.projection').getBoundingClientRect().right && end > innerHeight)
+          carry.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
     }
     function finish() {
+      pending = null
       prompt.innerHTML =
-        '<div class="row"><h2>授業のまとめ</h2>' +
-        key('peek', '閉じる', 'close') +
-        '</div><p class="lesson">' +
+        '<div class="prompt-label">授業のまとめ</div><h2>' +
+        esc(title) +
+        '</h2><p class="lesson">' +
         esc(chapters.at(-1).text) +
         '</p>' +
-        onward
-      prompt.showModal()
+        onward +
+        key('again', '初めから見る', 'replay', '初めから見る', 'link')
+      showPanel(false)
     }
     function transcript() {
       const back = playing
@@ -494,7 +658,7 @@ const Cinema = (() => {
       textMode = !textMode
       local('.theater').hidden = textMode
       read.hidden = !textMode
-      btnAt('list').disabled = textMode
+      btnAt('list').disabled = textMode || !prompt.hidden
       setPressed('read', textMode)
       btnAt('read').innerHTML = textMode ? ic('play') + '映像' : ic('learn') + '<span>文章</span>'
       btnAt('read').setAttribute('aria-label', textMode ? '映像モード' : '文章モード')
@@ -615,23 +779,17 @@ const Cinema = (() => {
           voiceList()
           speak()
           break
-        case 'peek':
-          prompt.close()
-          return
-        case 'answer': {
-          const q = chapters[pending].question,
-            ok = q[1] === b.textContent
-          for (const btn of prompt.querySelectorAll('.answers button')) {
-            btn.disabled = true
-            btn.classList.toggle('correct', btn.textContent === q[1])
-          }
-          local('.feedback').innerHTML =
-            '<strong>' + (ok ? '正解' : 'もう一度確かめよう') + '</strong><p>' + esc(q[4]) + '</p>'
-          log(unit, ok, q[0], '授業の発問', { film: id, scene: pending })
-          btnAt('carry').className = 'primary'
-          btnAt('carry').focus()
+        case 'again':
+          jumpTime(0, true)
+          break
+        case 'replay-question': {
+          const first = exampleAt >= 0 && scene.i >= exampleAt ? exampleAt : Math.max(0, scene.i - 1)
+          jumpTime(chapters[first].start, true)
           break
         }
+        case 'answer':
+          gradeChoice(+b.dataset.option)
+          break
         case 'carry': {
           const end = chapters[pending].end
           jumpTime(end, true)
@@ -659,7 +817,7 @@ const Cinema = (() => {
       checkpoint()
     })
     listen(document, 'keydown', (e) => {
-      if (prompt.open || textMode || e.target.matches('button, a, input, select, textarea')) return
+      if (textMode || e.target.matches('button, a, input, select, textarea')) return
       if (e.key === ' ') {
         e.preventDefault()
         playing ? pause() : play()
@@ -680,12 +838,21 @@ const Cinema = (() => {
     setPressed('bookmark', p.star)
     paint(true)
     control()
+    if (
+      jumpTo === undefined &&
+      p.revision === 2 &&
+      p.checkpoint?.i === scene.i &&
+      scene.question &&
+      Math.abs(scene.end - time) < 0.03
+    )
+      ask(scene.i, p.checkpoint)
+    else if (time === total) finish()
     checkpoint()
     return () => {
       pause()
       alive = false
       controller.abort()
-      prompt.close()
+      clearPanel()
     }
   }
   return {
@@ -697,6 +864,7 @@ const Cinema = (() => {
     getFilm,
     timeline,
     position,
+    restoreTime,
     yomikata,
     format,
     boardWriter,

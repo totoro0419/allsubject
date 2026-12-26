@@ -71,26 +71,49 @@ const art={
    arrow(227,183,393,183,blue)+text(309,154,'水 30 mL')+text(310,235,'約 30 g',blue)
  },
  season(k,p){
-  const a=(k<=2?70-43*p:73.4-46.8*p)*PI/180, dx=151/Math.tan(a),w=57/sin(a)
-  return text(320,35,'同じ太さの光の束')+line(28,250,610,250,gray,5)+
-   path('M'+(425-dx-w/2)+' 99h'+w+'l'+dx+' 151h-'+w+'Z','none',0,'#ffedb6')+
-   rep(3,i=>arrow(425-dx+(i-1)*w/2,99,425+(i-1)*w/2,250,'#c47c00',4))+
-   line(425-w/2,249,425+w/2,249,red,7)+
-   text(425,301,'照らす幅',red)+text(124,299,k>=5?(round(a*1800/PI)/10)+' 度':'水平な地面')
+  if(k===1||k===6){
+   // A fixed rotation axis and the same Earth at opposite sides of its orbit.
+   return text(320,34,'半年離れた地球の位置')+sun(320,165,31)+
+    rep(2,i=>{
+     const x=i?496:144
+     return group(dot(0,0,84,'#b8e5fc',blue,3)+line(-84,0,84,0,green,3)+line(0,-100,0,100,ink,4)+dot(0,-84,7,red),x,166,-23.4)+
+      text(x-92,81,'北極',red,22)+text(x,304,i?'日本の夏':'日本の冬',i?red:blue)+
+      rep(3,j=>arrow(i?369:271,129+35*j,i?391:249,129+35*j,gold,4))
+    })
+  }
+  if(k===2){
+   const a=(27+43*p)*PI/180,dx=151/Math.tan(a),w=57/sin(a)
+   return text(320,35,'同じ太さの光の束')+line(28,250,610,250,gray,5)+
+    path('M'+(425-dx-w/2)+' 99h'+w+'l'+dx+' 151h-'+w+'Z','none',0,'#ffedb6')+
+    rep(3,i=>arrow(425-dx+(i-1)*w/2,99,425+(i-1)*w/2,250,'#c47c00',4))+
+    line(425-w/2,249,425+w/2,249,red,7)+text(425,301,'照らす幅',red)+text(124,299,'水平な地面')
+  }
+  const ray=(a,c,title,r=218)=>{
+   const x=97+r*cos(a*PI/180),y=275-r*sin(a*PI/180)
+   return line(97,275,x,y,c,4)+dot(x,y,9,c)+text(x+96,y+8,title,c)
+  }
+  const offset=(n)=>k===5?' '+n+'°':''
+  return text(337,32,'北緯40度で真南を見た図')+line(97,58,97,275,gray,2,'6 7')+
+   line(97,275,579,275,ink,4)+text(52,70,'真上')+text(524,314,'地平線')+
+   ray(50,green,'春分 50°')+
+   (k===3?text(405,205,'夏至と冬至は？',blue):
+     ray(50+23.4*ramp(p,0,.44),red,p>.29?'夏至'+offset('73.4'):'')+
+     (p>.46?ray(50-23.4*ramp(p,.46,.97),blue,p>.77?'冬至'+offset('26.6'):''):'')+
+     text(225,315,k===5?'高さの差 46.8°':'春分から上下に 23.4°',blue))
  },
  quake(k,p){
   return text(320,38,'１つの地震　｜　震度の観測例')+
     rep(3,i=>dot(251,174,126*p*(i+1)/3,'none',blue,2))+
     dot(251,174,11,red)+text(251,201,'震源',red)+dot(365,174,11,ink)+dot(403,174,11,ink)+
     line(365,174,416,95,gray)+line(403,174,441,248,gray)+
-    text(485,86,'Ａ　30 km')+text(511,128,'震度３',green)+text(507,260,'Ｂ　40 km')+text(521,300,'震度４',red)
+    text(485,86,k<3?'町Ａ':'Ａ　30 km')+text(511,128,k<3?'揺れを観測':'震度３',green)+text(507,260,k<3?'町Ｂ':'Ｂ　40 km')+text(521,300,k<3?'揺れを観測':'震度４',red)
  },
  scope(k,p){
   const r=119,x=314,y=170,z=1+1.5*p
   return dot(x,y,r,white,ink,4)+
    '<clipPath id="r-scope-window"><circle cx="'+x+'" cy="'+y+'" r="'+r+'"/></clipPath><g clip-path="url(#r-scope-window)">'+
    rep(49,i=>{const a=(i%7-3)*38*z,b=(Math.floor(i/7)-3)*38*z;return Math.hypot(a,b)<=r+12*z?dot(x+a,y+b,12*z,i===24?red:sky):''})+'</g>'+
-   text(103,139,'対物')+text(103,197,(4*z).toFixed(1)+' 倍',blue,29)+
+   text(103,139,'対物')+text(103,197,k<3?'拡大':(4*z).toFixed(1)+' 倍',blue,29)+
    text(524,139,'実際の幅')+text(524,197,k>=5?(5/z).toFixed(1)+' mm':'？',green,27)+text(320,327,'同じ位置を拡大')
  },
  nerve(k,p,t){
@@ -106,21 +129,29 @@ const art={
     rep((j+1)*3,i=>{
       const a=x-w/2+14+i*28
       return arrow(a,93+49*j,a,93+49*j+95*p/(j+1),red)
-    })+text(x,246,j?'12 cm²':'６cm²')+
-    text(x,315,k>=5?(j?'１cm² に10g重':'１cm² に20g重'):'120 g重')
+    })+text(x,246,k<3?(j?'広い':'狭い'):j?'12 cm²':'６cm²')+
+    text(x,315,k>=5?(j?'１cm² に10g重':'１cm² に20g重'):k<3?'同じ重さ':'120 g重')
   })
  },
  track(k,p,t){
-  const u=clamp(t*.98)
-  return text(320,37,'高さをそろえて比べる')+
+  // On a straight slope of length L, acceleration is proportional to h/L.
+  // For equal drops h, travel time is proportional to L. Speed is continuous
+  // at the idealised transition to the flat part, with equal final speeds.
+  const h=66,long=280,speed=2*Math.hypot(long,h)/.85
+  const u=k===3?Math.min(t,.45):t
+  return text(320,35,k===3?'床に着く瞬間の速さは？':'青い点は同じ時間ごとの位置')+
    rep(2,i=>{
-    const w=i?214:342,h=75,y=78+i*132,x=64
-    const v=clamp(u*(i?1.54:1))**2
-    return path('M64 '+y+' l'+w+' '+h+' H594',ink,4)+
-     rep(i?4:6,j=>dot(x+w*(j*(i?1.54:1)/5)**2,y+h*(j*(i?1.54:1)/5)**2,5,blue))+
-     group(box(-21,-25,42,18,green)+dot(-13,-5,5,ink)+dot(13,-5,5,ink),x+w*v,y+h*v,v===1?0:Math.atan2(h,w)*360/T)+
-     text(516,y+37,i?'急な坂':'緩い坂')
-   })
+    const w=i?190:long, y=78+i*130, x=79, arrive=2*Math.hypot(w,h)/speed
+    function pos(time){
+     const v=Math.min(1,time/arrive)**2
+     return [x+w*v+speed*Math.max(0,time-arrive),y+h*v]
+    }
+    return path('M79 '+y+' l'+w+' '+h+' H607',ink,4)+
+     arrow(40,y,40,y+h,red,3)+line(40,y,x,y,gray,2,'4 5')+
+     rep(Math.floor(u*10)+1,j=>dot(...pos(j/10),5,blue))+
+     group(box(-21,-25,42,18,green)+dot(-13,-5,5,ink)+dot(13,-5,5,ink),...pos(u),u>=arrive?0:Math.atan2(h,w)*360/T)+
+     text(503,y+14,i?'急な坂':'ゆるい坂')
+   })+(k===-1?'':text(320,323,'赤い矢印は下がる高さ',red))
  },
  series(k,p,t){
   const two=k===2||k>=6,off=k===3||k===4||k===5
@@ -136,12 +167,12 @@ const art={
 
  wave(k,p,t){
   const u=k<3?p:k<5?p*.5:p
-  return text(320,40,'震源から 60 km の模型')+
+  return text(320,40,k<3?'同時に出た２つの波':'震源から 60 km の模型')+
    line(80,72,80,248,gray,3)+line(560,72,560,248,gray,3)+
    rep(2,i=>{
     const y=111+94*i,d=480*Math.min(1,u*(i?1:2)),c=i?red:blue
     return text(40,y+8,i?'Ｓ':'Ｐ',c)+line(80,y,560,y,fog,11)+line(80,y,80+d,y,c,8)+dot(80+d,y,12,c)
-   })+text(80,288,'震源')+text(559,288,'観測点')+text(320,300,round(20*u)+' 秒後',ink,30)
+   })+text(80,288,'震源')+text(559,288,'観測点')+text(320,300,k<3?(u<.5?'':'Ｐが先着'):round(20*u)+' 秒後',ink,30)
  },
  river(k,p){
   return text(320,38,'同じ流れで運ばれる粒の模型')+box(24,69,592,208,fog)+
@@ -157,7 +188,7 @@ const art={
    rep(2,i=>{
     const x=i?446:62,y=i?137:73,h=i?32:80
     return box(x,y,137,279-y,'#eedfcf',0)+box(x,y+h,137,22,gray,0)+
-     text(x+69,y-13,i?'Ｂ 60 m':'Ａ 80 m',ink,22)+text(x+69,y+h-6,i?'10 m':'25 m',ink,22)
+     text(x+69,y-13,k<3?(i?'Ｂ':'Ａ'):i?'Ｂ 60 m':'Ａ 80 m',ink,22)+text(x+69,y+h-6,k<3?'':i?'10 m':'25 m',ink,22)
    })+
    line(199,153,199+247*z,153+16*z,blue,4,'6 6')+
    text(316,229,'同じ灰',blue)+line(30,279,608,279,ink)+text(320,317,'共通の高さを基準に')
@@ -177,7 +208,7 @@ const art={
   return text(320,40,'変えた条件を見つけよう')+text(233,94,'温度')+text(447,94,'光')+
    rep(k===3?2:3,i=>{
     const y=138+70*i
-    return text(72,y+7,'ＡＢＣ'[i])+plate(233,y,i?'10 ℃':'20 ℃',ink,i?fog:rose)+
+    return text(72,y+7,'ＡＢＣ'[i])+plate(233,y,k<3?(i?'低い':'高い'):i?'10 ℃':'20 ℃',ink,i?fog:rose)+
      plate(447,y,i===1?'暗い':i===2&&k<=2?'？':'明るい',ink,i===1?'#d7dfef':'#feefbf')
    })+arrow(574,141,574,141+(k===3?70:140)*p,green)
  },
@@ -186,18 +217,18 @@ const art={
    rep(2,i=>{
     const x=i?325:103,w=i?260:52,h=i?23:115
     return beaker(x,269,w,199,50+h*p)+line(x-20,219,x+w+20,219,green,3,'6 5')+
-      arrow(x+w+18,219,x+w+18,219-h*p,blue)+text(x+w/2,312,i?'底面積 20 cm²':'底面積 ４cm²',ink,22)
+      arrow(x+w+18,219,x+w+18,219-h*p,blue)+text(x+w/2,312,k<3?(i?'広い底':'狭い底'):i?'底面積 20 cm²':'底面積 ４cm²',ink,22)
    })
  },
  graph(k,p){return graph([[0,0],[2,6],[5,12]],p,'時間（分）','水深 cm',blue)},
  error(k,p){
   const u=k<2||k===3?0:p
-  return text(320,39,'共通のずれを取り除く')+
+  return text(320,39,k===1?'測るたびに違う値':k===3?'測った値':'共通のずれを取り除く')+
    rep(3,i=>{
     const y=107+68*i
     return text(73,y+9,i+1+' 回')+line(128,y,550,y,gray,2)+rep(6,j=>line(148+74*j,y-8,148+74*j,y+8,gray,2))+
      dot(148+74*([3,5,4][i]-3*u),y,13,blue)
-   })+rep(6,i=>text(148+74*i,299,i+60,ink,22))+text(586,299,'g')
+   })+rep(6,i=>text(148+74*i,299,k<3?'':i+60,ink,22))+text(586,299,'g')
  },
  shadow(k,p,t){
   if(k===2){
@@ -211,10 +242,26 @@ const art={
    sun(320+95*x,171+95*y,12)+arrow(320+76*x,171+76*y,320+20*x,171+20*y,gold)
  },
  stars(k,p){
-  const a=PI*(k<3?p*.8:p*20/180),x=207+110*cos(a),y=171-110*sin(a)
-  return dot(207,171,139,deep)+dot(207,171,6,white)+text(207,205,'北極星',white,21)+dot(x,y,12,gold)+
-    path('M317 171A110 110 0 0 0 '+x+' '+y,'#b4ddff',3,'none','4 6')+
-    text(479,98,'北の空')+text(479,170,'反時計回り',blue)+text(479,240,k>=5?'20日で約20°':'１日 約１°')
+  // The arc is schematic. The time line below it carries the quantitative comparison.
+  const skyPanel=(x,w,u)=>box(x,57,w,145,deep)+
+   path('M'+(x+27)+' 176q'+(w/2-27)+' -192 '+(w-54)+' 0','#96b2d8',2,'none','5 6')+
+   line(x+w/2,74,x+w/2,167,gray,2,'4 7')+text(x+w/2,191,'南',white,22)+
+   text(x+30,138,'東',white,22)+text(x+w-30,138,'西',white,22)+
+   dot(x+w/2+u*(w/2-27),80+96*u*u,11,gold)
+  if(k===1){
+   const a=p*PI*.9
+   return text(157,39,'南を向く')+text(472,39,'北を向く')+skyPanel(13,286,p*1.52-.76)+
+    box(334,57,288,145,deep)+dot(478,130,5,white)+dot(478+55*cos(a),130-55*sin(a),10,gold)+
+    text(155,258,'左から右へ',blue)+text(476,258,'北極星の周りを')+text(476,303,'反時計回り',blue)
+  }
+  if(k===2)return text(320,38,'南の空　｜　同じ星の南中')+skyPanel(57,526,.66*(2*p-1))+
+   text(320,252,'星が真南を通る時刻')+text(320,307,'１日ごとに約４分早くなる',blue)
+  const answer=k>=5
+  return text(320,37,'南の空　｜　位置は模式図')+skyPanel(57,526,k===3?0:.64*p)+
+   (k===3?text(320,251,'５月１日の21時に南中')+text(320,307,'５月21日の21時には？',blue):
+   text(320,244,answer?'５月21日　80分で20度':'５月21日　南中から何分？')+
+    arrow(124,270,124+389*p,270,blue)+dot(124,270,6,green)+
+    text(124,316,answer?'19時40分':'南中',green)+text(513,316,'21時',blue))
  },
  venus(k,p){
   const a=PI*2*p,x=266+99*cos(a),y=171-99*sin(a)
@@ -225,15 +272,32 @@ const art={
  humidity(k,p){
   const u=k===0||k===2||k>=5?p:0,n=20-11*u
   return text(319,42,'空気 １m³ の中')+box(103,71,187,220,fog,0)+box(103,291-Math.min(12,n)*11,187,Math.min(12,n)*11,blue,0)+
-    line(78,291-n*11,315,291-n*11,red,4,'6 6')+text(460,101,'限度 '+round(n)+' g',red)+text(466,178,'水蒸気 '+round(Math.min(12,n))+' g',blue)+
+    line(78,291-n*11,315,291-n*11,red,4,'6 6')+text(460,101,k<3?'水蒸気の限度':'限度 '+round(n)+' g',red)+text(466,178,k<3?'今ある水蒸気':'水蒸気 '+round(Math.min(12,n))+' g',blue)+
     rep(Math.max(0,round(12-n)),i=>dot(411+i*40,231,11,sky))+text(452,291,'水滴')
  },
  front(k,p,t){
+  if(k===3){
+   return text(320,41,'観測地点での記録')+text(127,125,'雨の強さ')+text(129,242,'気温')+
+    line(213,156,581,156,gray)+rep(5,i=>box(338+i*20,156-p*[19,58,73,44,17][i],15,p*[19,58,73,44,17][i],blue))+
+    path('M213 213H365L'+(365+58*p)+' '+(213+54*p)+'H581',red,5)+
+    text(235,313,'前')+text(539,313,'後')+arrow(280,305,493,305,gray)
+  }
+  if(k===2){
+   return rep(2,i=>{
+    const x=14+318*i, width=i?218:76
+    return text(x+144,51,i?'温暖前線':'寒冷前線')+box(x,89,287,167,rose,0)+
+     path('M'+x+' 89h'+(254-width)+'l'+width+' 167H'+x+'Z','none',0,fog)+
+     flow(x+264,231,x+264-width,81,t,red,5)+
+     text(x+66,229,'寒気',blue)+text(x+236,133,'暖気',red)+
+     text(x+144,309,i?'ゆるやかに上る':'急に上がる',red)
+   })
+  }
   const x=173+250*p
-  return text(320,45,'寒冷前線の断面')+box(25,101,590,177,rose,0)+
+  return text(320,39,k<5?'前線を横から見る':'寒冷前線の断面')+box(25,101,590,177,rose,0)+
    path('M25 101 H'+(x-128)+' L'+x+' 278 H25Z','none',0,fog)+
    flow(x+30,258,x-84,86,t,red)+flow(49,250,x-41,250,t,blue)+text(98,223,'寒気',blue)+text(526,229,'暖気',red)+line(25,279,615,279,ink,4)+
-   rep(5,i=>dot(x-87+23*i,94-21*sin(i),24,'#c8d8e7'))+text(320,322,'地表')
+   rep(5,i=>dot(x-87+23*i,94-21*sin(i),24,'#c8d8e7'))+
+   (k>=4?dot(320,278,10,ink)+text(320,321,'観測地点'):text(320,322,'地表'))
  },
  breeze(k,p,t){
   const night=k===2
@@ -256,8 +320,8 @@ const art={
    rep(2,i=>{
     const y=i?252:93,c=i?green:blue
     return line(170,166,170,y,c,5)+flow(170,y,470,y,t,c,5,i?5:2)+line(470,166,470,y,c,5)+
-     text(320,y+(i?47: -16),i?k>=5?'0.5 A':'？':'0.2 A',c)
-   })+dot(170,166,9,ink)+dot(470,166,9,ink)+text(83,143,'0.7 A')+text(555,143,k>=5?'0.7 A':'？')+text(320,173,'分岐と合流',gray)
+     text(320,y+(i?47: -16),k<3?(i?'下の道':'上の道'):i?k>=5?'0.5 A':'？':'0.2 A',c)
+   })+dot(170,166,9,ink)+dot(470,166,9,ink)+text(83,143,k<3?'入る':'0.7 A')+text(555,143,k<3?'出る':k>=5?'0.7 A':'？')+text(320,173,'分岐と合流',gray)
  },
  coil(k,p,t) {
   if(k>=3)return text(320,48,'巻き数 と 電流')+
@@ -278,7 +342,7 @@ const art={
  mirror(k,p){
   const d=224*Math.tan(25*PI/180)
   return line(39,231,601,231,ink,9)+line(320,43,320,254,gray,3,'8 7')+
-   arrow(96,231-d,320,231,blue)+text(126,211,'25°',blue,27)+text(320,304,'鏡の面')+text(320,29,'法線')+
+   arrow(96,231-d,320,231,blue)+text(126,211,k<3?'':'25°',blue,27)+text(320,304,'鏡の面')+text(320,29,'法線')+
    (k===0||k===1||k===3?'':arrow(320,231,320+224*p,231-d*p,red))+
    (k>=5?text(417,131,'65°',red,27):'')
  },
@@ -294,7 +358,7 @@ const art={
     arrow(118,179,118,113,green,7)+line(118,113,118+396*p,113+99*p,blue,4)+
     line(118,113,382,113,red,4)+line(382,113,382+132*p,113+99*p,red,4)+
     (p>.95?arrow(514,179,514,212,green,7):'')+
-    text(118,81,'物体')+text(250,257,'24 cm')+text(452,257,'12 cm')+
+    text(118,81,'物体')+text(250,257,k<3?'':'24 cm')+text(452,257,k<3?'':'12 cm')+
     text(323,324,k>=5?'高さ ６cm → ３cm':'中心を通る光は直進',blue,22)
  },
  sound(k,p) {
@@ -311,7 +375,7 @@ const art={
  oxide(k,p,t){
   return text(320,45,'量る範囲を変える')+box(49,76,542,204,white,15)+
     rep(4,i=>box(119+70*i,172,68,66,gray,3))+box(471-72*p,91+81*p,68,66,red,3)+
-    text(248,154,'金属 ４g')+text(495-57*p,76+81*p,k>=5?'酸素 １g':'酸素',red,22)+
+    text(248,154,k<3?'金属':'金属 ４g')+text(495-57*p,76+81*p,k>=5?'酸素 １g':'酸素',red,22)+
     line(114,247,397+72*p,247,ink)+text(320,314,k<3?'物質の量を色の面積で表す':k===6?'出入りなし':'完全に反応すると５g')
  },
  stop(k,p){
@@ -322,15 +386,23 @@ const art={
     circuit([[105,132,'ろう'],[105,261,'酸素'],[320,197,'燃焼',red,rose],[535,132,'水'],[535,261,'二酸化炭素']],[[0,2],[1,2],[2,3,red],[2,4,red]],t)
  },
  lever(k,p){
-  const u=k===5?p:k===6?1:0, angle=k===5?6*ramp(p,.7,1):k===6?6:0
+  if(k<3){
+   const angle=26*p, x=angle*PI/180
+   return text(320,41,'同じ角度だけ回したら？')+path('M115 127L78 193H152Z',ink,4,fog)+
+    rep(2,i=>{const r=i?385:169,c=i?red:blue
+     return path('M'+(115+r)+' 127A'+r+' '+r+' 0 0 1 '+(115+r*cos(x))+' '+(127+r*sin(x)),c,6)})+
+    group(line(-46,0,396,0,ink,6)+dot(169,0,10,blue)+dot(385,0,10,red),115,127,angle)+
+    text(114,237,'支点')+text(283,94,'近い',blue)+text(517,94,'遠い',red)
+  }
+  const u=k===5?ramp(p,.4,.8):k===6?1:0, angle=k===5?6*ramp(p,.7,1):k===6?6:0
   const a=-30*(6+u),b=30*(4+u)
   return text(320,46,'同じ重さのおもり　｜　１目盛り１cm')+
     path('M320 144L282 210H358Z',ink,4,fog)+
     group(line(-248,0,248,0,ink,9)+rep(17,i=>line(30*(i-8),-8,30*(i-8),8,ink,2))+
       group(arrow(0,0,0,58,blue)+rep(2,i=>dot(-19+38*i,77,18,blue)),a,0,-angle)+
       group(arrow(0,0,0,87,red)+rep(3,i=>dot(-38+38*i,106,18,red)),b,0,-angle)+
-      text(a,-25,k===5&&p<.98?'':round(6+u)+' cm',blue)+text(b,-25,k===5&&p<.98?'':k<=4?'？':round(4+u)+' cm',red),320,144,angle)+
-    text(320,321,k>=5&&u>.9?'２×７　＜　３×５':'左２個　　　右３個',ink,27)
+      text(a,-25,k===5&&u>0&&u<1?'':round(6+u)+' cm',blue)+text(b,-25,k===5&&u>0&&u<1?'':k<=4?'？':round(4+u)+' cm',red),320,144,angle)+
+    text(320,321,k>=5?(u>.9?'２×７　＜　３×５':u===0?'２×６　＝　３×４':'左右とも１cm外へ'):'左２個　　　右３個',ink,27)
  },
  pulley(k,p){
   const u=k===3?0:p,y=212-65*u
@@ -342,22 +414,22 @@ const art={
    text(461,243,k===5?'引く 24 cm':'',red)
  },
  spring(k,p) {
-  p=round(4*p)/4
+  p=k===3?1:round(4*p)/4
   return text(320,40,'全長 ＝ 自然の長さ ＋ 伸び')+
     rep(2,i=>{
      const h=170+40*p*i, x=128+247*i
      return line(x-57,69,x+57,69,gray,7)+path('M'+x+' 69'+rep(16,j=>'L'+(x+(j%2?17:-17))+' '+(69+h*(j+1)/16)),blue,4)+
-      box(x-40,69+h,80,43,gray)+text(x,69+h+29,round(30+i*20*p)+' g',white,22)+
-      text(x+98,162,round(h/10)+' cm')+
-      (k>=5?line(x-41,69,x-41,179,green,6)+line(x-41,179,x-41,69+h,red,6):'')
+      box(x-40,69+h,80,43,gray)+text(x,69+h+29,k<3?(i?'重い':'軽い'):round(30+i*20*p)+' g',white,22)+
+      text(x+98,162,k<3?'':round(h/10)+' cm')+
+      (k>=5||k<3?line(x-41,69,x-41,179,green,6)+line(x-41,179,x-41,69+h,red,6):'')
     })
  },
  wheel(k,p) {
-  const a=1.5*PI*p,r=111
+  const a=(k<3?1.5*PI:27/15)*p,r=111
   const arc=h=>'M'+(207+h)+' 178A'+h+' '+h+' 0 '+(a>PI?1:0)+' 1 '+(207+h*cos(a))+' '+(178+h*sin(a))
   return dot(207,178,r,white,gray,4)+dot(207,178,r/3,fog,gray,3)+
    path(arc(r),blue,8)+path(arc(r/3),red,8)+line(207,178,207+r*cos(a),178+r*sin(a),ink,5)+dot(207,178,7,ink)+
-   text(471,92,'半径 15 cm',blue)+text(471,152,'半径 ５cm',red)+
+   text(471,92,k<3?'輪の外側':'半径 15 cm',blue)+text(471,152,k<3?'細い軸':'半径 ５cm',red)+
    line(395,221,395+175*p,221,blue,8)+line(395,261,395+175*p/3,261,red,8)+text(482,308,'動いた距離')
  },
  pend(k,p,t) {
@@ -378,7 +450,24 @@ const art={
      text(506,192,k>=4?'浮力 60 g重':'浮力は？',blue)+text(506,278,'重さ 90 g重',red))
  },
  phase(k,p){
-  const u=k===0?0:k===1||k===3?p:1
+  if(k===6){
+   return text(320,45,'沸騰している水　｜　１気圧')+
+    beaker(74,280,218,174,120-54*p)+rep(6,i=>dot(96+i*32,131-45*p+12*sin(i),8,sky))+
+    text(460,151,'約100 ℃',red,32)+text(461,228,'水蒸気へ')
+  }
+  if(k>=3){
+   const lineEnd=k===3?205+245*p:450
+   return text(320,34,'水と氷の温度')+arrow(151,145,151,53,gray,3)+
+    arrow(151,145,551,145,gray,3)+text(99,107,'０℃',blue)+text(588,152,'時間',gray)+
+    line(151,98,516,98,gray,2,'4 6')+line(205,98,lineEnd,98,blue,6)+dot(205,98,8,blue)+dot(lineEnd,98,8,blue)+
+    (k===3?text(320,242,'温度が変わらない間に…？',ink,27):rep(2,i=>{
+     const x=205+i*245,w=i?37-16*p:37
+     return beaker(x-86,273,172,92,63)+
+      rep(3,j=>box(x-55+55*j-w/2,210-w*.18,w,w,white,3))+
+      text(x,314,i?'あと':'はじめ')
+    }))
+  }
+  const u=k===1?p:1
   return text(320,41,'変化を粒で見る　｜　模式図')+
    beaker(48,284,312,185,153)+rep(28,i=>{
     const row=Math.floor(i/7),col=i%7,g=clamp(u*4-3+row)
@@ -392,16 +481,21 @@ const art={
     flow(209,255,209,132,t,red)+flow(227,124,420,124,t,red)+flow(432,132,432,258,t,blue)+flow(418,264,225,264,t,blue)+text(320,201,'対流')
  },
  density(k,p) {
+  if(k<3)return text(320,52,'１cm³ あたりの質量を比べる')+rep(3,i=>{
+   const x=77+i*183, n=[4,6,9][i], c=[green,blue,gray][i]
+   return box(x,99,123,123,fog)+rep(n,j=>dot(x+25+j%3*36,197-Math.floor(j/3)*36,12,c))+
+     text(x+61,262,['木','水','金属'][i],c)
+  })+text(320,315,'点の数で質量を表した模型')
   return text(320,50,'同じ体積の水と比較')+
     bars([['Ａ',64,green],['Ａと同じ体積の水',80,blue],['Ｂ',36,red],['Ｂと同じ体積の水',30,blue]],p,'g')
  },
  salt(k,p){
   const limit=k===0||k===1?30:k===2||k===5?30-18*p:k===6?12:30
   const level=Math.min(24,limit)
-  return text(320,36,'水 60 g　｜　物質 24 g')+
+  return text(320,36,k<3?'水の量を変えずに冷やす':'水 60 g　｜　物質 24 g')+
     box(90,72,238,210,fog,0)+box(90,282-level*7,238,level*7,blue,0)+
     line(62,282-limit*7,357,282-limit*7,red,4,'9 6')+text(206,320,'溶けている量',blue)+
-    text(483,86,'限度 '+round(limit)+' g',red)+text(483,163,'溶けた分 '+round(level)+' g',blue)+
+    text(483,86,k<3?'溶ける限度':'限度 '+round(limit)+' g',red)+text(483,163,k<3?'溶けた分':'溶けた分 '+round(level)+' g',blue)+
     rep(round(24-level),i=>box(424+28*(i%6),263-28*Math.floor(i/6),21,21,gold,3))+text(495,320,'結晶')
  },
  filter(k,p){
@@ -409,11 +503,12 @@ const art={
    box(158,199,310,100,'#cdebfc')+line(120,174,506,174,gray,8,'12 6')+
    rep(8,i=>dot(166+40*i,154-5*abs(3-i),17,'#ab7944'))+
    rep(15,i=>dot(174+58*(i%5),95+14*Math.floor(i/5)+(i%4?150:24)*p,6,blue))+
-   text(558,182,'ろ紙')+text(69,133,'砂')+text(547,266,'食塩',blue)+text(318,326,'一部が砂に残る')
+   text(558,182,'ろ紙')+text(69,133,'砂')+text(547,266,'食塩',blue)+text(318,326,k>=5?'一部が砂に残る':'青は水に溶けた食塩')
  },
  acid(k,p) {
-  const u=k>=5?1:p
-  return text(320,41,'打ち消す量　｜　模型')+
+  const u=k>=5?1:k===3||k===4?0:p
+  if(k===3||k===4)return text(320,37,'２つの液の組み合わせ')+text(236,104,'塩酸',red)+text(465,104,'アルカリの液',blue)+text(98,171,'中和')+text(98,268,'今回')+plate(236,163,'10 mL',red,rose)+plate(465,163,'15 mL',blue)+plate(236,260,'20 mL',red,rose)+plate(465,260,k===3?'24 mL':'必要量は？',blue)
+  return text(320,41,k<5?'打ち消す量　｜　模型':'塩酸２mL、アルカリの液３mLで１組')+
    rep(10,i=>dot(95+50*i,111+(i<8?41*u:0),18,i<8&&u>.9?mint:red))+
    rep(8,i=>dot(95+50*i,223-38*u,18,u>.9?mint:blue))+
    text(324,84,'酸の分',red)+text(320,271,'アルカリの分',blue)+
@@ -519,7 +614,7 @@ const art={
   if(k===8){
    return text(320,40,'真横から見た模型　｜　満月のころ')+path('M430 150L32 161V207L430 218Z','none',0,'#c9d7eb')+text(135,193,'地球の影',ink)+dot(430,184,34,blue)+line(84,76,430,184,gray,2,'6 7')+dot(84+55*p,76+55*p*108/346,19,gold)+rep(3,i=>arrow(621,149+35*i,488,149+35*i,gold))+text(430,261,'地球')+text(546,109,'太陽光')+text(321,315,'上下のずれを強調',gray,22)
   }
-  if(k===3||k===4||k===5) {
+  if(k===3||k===4||k===5||k===11) {
    const r=k===5?p:0, x=320+242*sin(r*PI/2),y=242-149*cos(r*PI/2)
    return text(320,38,'日本から南を向く　｜　模式図')+
    path('M78 242A242 149 0 0 1 562 242',gray,3,'none','8 8')+line(42,242,598,242,ink,3)+
@@ -538,6 +633,238 @@ const art={
    (k===9?text(493,187,'？',white,62):phase)+text(493,287,k===9?'どちらが光る？':k===1&&p>.98?'新月':k===2&&p>.98?'上弦':k===7&&p>.98?'満月':k===10?'下弦':'北が上の模型',white,22)
  }
 }
-export default function draw([key,k],t) {
+// The first scene poses an observation. Freeze the same picture in the second
+// scene to name its parts before switching to the more abstract model.
+function observation(key,introCaption,t){
+ const focus=!!introCaption, p=focus?1:ease(t/.78), q=focus?ease(t/.67):0
+ const note=(s,x,y,c=blue)=>focus?group(text(x,y,s,c),0,0,0,.45+.55*q):''
+ const compare=(s,a,b,x=163,y=249)=>s+text(x,y,a,ink)+text(640-x,y,b,ink)
+ const water='#b8e5fc',sand='#d9b58b',earth='#965b33'
+ const horizon=()=>line(133,253,509,253,gray,4)
+ const bowl=(x,y,h,l=100)=>beaker(x,y,168,h,l)
+ const drop=(x,y,r)=>path('M'+x+' '+(y-2*r)+'q'+(-2*r)+' '+(2.9*r)+' 0 '+(3*r)+'q'+(2*r)+' '+(-r*.1)+' 0 '+(-3*r)+'Z',sky,1,sky)
+ const clock=(x,y,r,u)=>dot(x,y,r,white,gray,4)+line(x,y,x+sin(T*u)*r*.82,y-cos(T*u)*r*.82,blue,5)+dot(x,y,5,blue)
+ const tree=x=>box(x-6,101,12,121,earth)+leaf(x,140,0)+group(leaf(0,0),x,119,-101)+leaf(x,129,-41)
+ const block=(x,y,n,c,label)=>box(x-n/2,y-n,n,n,c)+text(x,y-n/2+8,label,white)
+ const label=focus?text(320,310,introCaption,blue,26):''
+ const main=()=>{
+ switch(key){
+ case 'leaf':
+  return sun(mix(88,550,p),109-60*sin(PI*p))+tree(320)+path('M251 178H389L375 244H265Z',earth,3,sand)+
+   text(108,193,'朝')+text(536,193,'夕方')+note('でんぷん？',464,240)
+ case 'seed':
+  return box(60,134,520,118,sand)+path('M311 155C312 194 351 199 316 '+(174+62*p),earth,6)+
+   group(dot(-26,0,37,'#b97143')+dot(28,0,37,'#b97143')+path('M0 0Q-8 -88 43 -82',green,6)+leaf(41,-82,12),317,175-p*18)+
+   note('子葉',170,149)+note('根',433,223)+note('芽',490,74)
+ case 'breath':
+  return box(155,50,330,191,white)+path('M155 50H485V241H155Z',gray)+leaf(268,188)+sun(544,79)+
+   rep(13,i=>group(dot(197+i%5*61,87+Math.floor(i/5)*42,9,sky),0,0,0,i<6?1:p))+note('酸素',416,215)
+ case 'water':
+  return bowl(218,259,137,111-37*p)+line(291,230,303,125,green,8)+leaf(301,126,-7)+leaf(304,94,-95)+
+   line(181,148,428,148,blue,3,'6 6')+text(502,154,'元の水面')+note('道管',149,106,green)+note('葉',452,87,green)
+ case 'flower':
+  return line(322,122,322,247,green,9)+box(285,131,74,91,'#7ac7aa',36)+rep(6,i=>group(box(-23,-62,46,78,gold,23),321,115,i*60-30))+
+   group(dot(318,112,7,green),0,0,0,p)+note('雌花',184,109)+note('ふくらみ',465,191)
+ case 'web':
+  return rep(4,i=>group(leaf(55+22*i,190,-31,green),0,0,0,1-.15*i*p))+
+   dot(472,151,47,green)+rep(2,i=>dot(448+i*48,111,19,mint,green,4)+dot(447+i*48,111,7,ink))+
+   text(118,236,'草')+text(474,236,'カエル')+(focus?plate(301,148,'バッタ',green,mint):text(302,169,'？',blue,51))+
+   line(169,148,216,148,green,3,'4 6')+line(386,148,419,148,green,3,'4 6')
+ case 'winter':
+  return group(rep(2,i=>dot(264+i*112,97,52,white,gray,3)+dot(281+i*78,175,37,white,gray,3)+dot(254+i*132,97,9,gray))+
+   box(314,70,12,127,ink)+path('M300 44L320 76L340 44',ink),-106*p,0,0,1-.48*p)+
+   group(path('M426 71Q495 84 453 200Q392 161 426 71Z',green,3,mint),0,0,0,p)+note('成虫',212,249)+note('さなぎ',445,249)
+ case 'cycle':
+  return box(55,193,530,57,sand)+rep(6,i=>leaf(87+i*79,96+(107-i*4)*p,29*p+i*16,i%2?'#b46b25':'#c79342'))+note('落ち葉',484,112,ink)
+ case 'insect':
+  return [160,480].map((x,j)=>group((j?rep(4,i=>group(box(-22,-90,44,117,water,24),0,0,60+60*i,0.7)):'' )+
+    rep(3,i=>group(line(-61,0,61,0,green,4),0,0,(i-1)*29,i===0?1:.4+.6*p))+
+    dot(0,-32,22,green)+box(-17,-8,34,j?100:62,green,17),x,128)).join('')+text(160,260,'ヤゴ')+text(480,260,'成虫')
+ case 'heart':
+  return plate(320,136,'心臓',red,rose)+plate(107,136,'肺')+plate(534,136,'全身')+
+   flow(396,121,454,121,t,red)+flow(454,148,396,148,t,blue)+flow(184,148,242,148,t,red)+flow(242,121,184,121,t,blue)+
+   note('酸素を補う',113,210)+note('酸素を使う',526,210)
+ case 'food':
+  return path('M55 145H245Q227 222 150 222Q73 222 55 145Z',blue,3,fog)+rep(12,i=>dot(87+i%6*25,127-26*Math.floor(i/6),13,white,gray,1))+
+   arrow(266,146,347,146,green)+rep(7,i=>dot(380+i*33,145+35*sin(i)*p,13,blue))+note('ご飯',150,258)+note('でんぷんの模型',479,231)
+ case 'kidney':
+  return path('M314 34C226 4 176 80 210 179Q252 252 305 206Q352 174 291 151Q230 114 313 96Q362 86 314 34Z',red,3,rose)+
+   flow(94,117,250,117,t,red)+flow(291,117,536,117,t,red)+flow(318,170,407,240,t,blue)+note('腎臓',129,202)+note('血液',511,84,red)+note('尿',448,250)
+ case 'baby':
+  return plate(129,149,'お母さん',red,rose,179)+plate(510,149,'赤ちゃん',green,mint,179)+
+   line(222,151,417,151,gray,4,'7 8')+dot(222+193*p,151,13,red)+text(319,115,'酸素？',red)+note('胎児',510,223,green)
+ case 'nerve':
+  return line(105,33,105,242,ink,6)+box(108,145-103*p,121,65,blue)+box(399,181,139,56,gray)+
+   box(417,138+39*ramp(p,.63,1),103,46,red)+note('旗の合図',163,146)+note('ボタン',469,107)
+ case 'float':
+  return bowl(369,252,180,130)+line(454,34,454,74+99*p,ink,3)+dot(454,74+99*p,28,gray)+line(176,34,176,173,ink,3)+dot(176,173,28,gray)+
+   note('空気中',175,232)+note('水の中',453,232)
+ case 'phase':
+  return bowl(138,251,172,158)+rep(4,i=>group(box(-21,-21,42,42,white),177+i*31,108+(i%2)*8,24,1-p*i*.28))+
+   box(402,63,25,155,fog,12)+dot(414,226,21,red)+box(407,129,15,99,red,5)+line(429,128,475,128,ink,3)+text(520,136,'０℃')+note('氷',222,197)
+ case 'heat':
+  return box(111,47,419,90,rose)+box(111,137,419,98,water)+line(106,47,535,47,gray,8)+line(106,235,535,235,gray,8)+
+   text(316,102,'天井近くは暖かい',red)+text(315,199,'足元は寒い',blue)+group(text(317,151,'？',ink,33),0,0,0,p)
+ case 'density':
+  return beaker(73,250,495,207,136)+block(202,134+51*p,101,earth,'木')+block(443,94+155*p,57,gray,'金属')+note('体積が違う',320,61)
+ case 'pressure':
+  return rep(2,j=>{
+   const x=165+310*j,y=143+(j?11:54)*p
+   return box(x-125,155,250,95,fog)+box(x-49,y-64,98,63,gray)+box(x-47,y-108,57,66,gray)+
+    box(x-(j?106:50),y,j?212:100,13,ink)+rep(j?8:4,i=>box(x-(j?100:50)+i*25,y+17,23,21,white,1))
+  })+note('くつ',167,62)+note('板をつける',476,37)
+ case 'salt':
+  return compare(bowl(80,209,163,137)+bowl(392,209,163,137)+rep(8,i=>group(box(407+i*18,190,13,13,gold),0,0,0,ramp(p,i*.08,.84+i*.02))),'温かいとき','冷やした後')
+ case 'filter':
+  return rep(13,i=>box(124+i*31,165,24,13,gray))+rep(9,i=>dot(152+i*41,80+66*p,16,earth))+
+   rep(8,i=>box(170+i*41,67+73*p,16,16,'#819ec4'))+text(204,53,'砂',earth)+text(449,53,'食塩')+note('ろ紙の穴の模型',326,231)
+ case 'acid':
+  return compare(bowl(80,209,163,133)+bowl(392,209,163,133)+rep(9,i=>dot(113+i%3*51,103+37*Math.floor(i/3)+4*p,9,red))+
+   rep(6,i=>dot(423+i%3*51,122+41*Math.floor(i/3)+4*p,9,blue)),'酸性の液','アルカリ性の液')
+ case 'oxide':
+  return box(119,105,61,104,gray)+box(159,134,304,46,gray)+path('M463 134L543 157L463 180Z',gray,0,gray)+
+    rep(28,i=>group(dot(140+i*12,149+13*sin(i*6.9),10,earth),0,0,0,p))+note('さびのついたくぎ',320,238)
+ case 'stop':
+  return rep(3,i=>box(148+i*76,70+18*p,60,58,red))+rep(5,i=>box(148+i*76,181-32*p,60,58,blue))+
+   note('組ができる',251,253,green)+note('余る',482,253,red)
+ case 'gas':{
+  const y=126+52*p
+  return horizon()+box(269,y,102,253-y,fog)+line(319,y,319,y-31,ink,4)+
+   group(path('M0 0C-42 -15 -12 -55 0 -82Q52 -21 0 0Z',gold,2,gold),320,y-19,4*sin(t*17))+
+   line(174,126,273,126,blue,2,'5 6')+note('元の高さ',112,131)+note('ろう',460,218)
+ }
+ case 'lever':
+  return path('M170 218H500 Q500 108 439 39',gray,2,'none','4 7')+
+   group(box(0,-9,330,18,green)+dot(290,0,11,gold)+arrow(290,-23,290,-65,red,5),170,218,-23*p)+dot(170,218,13,ink)+
+   text(144,261,'支点')+note('取っ手',548,81,red)
+ case 'pulley':
+  return line(124,50,300,50,ink,9)+line(218,52,218,149-32*p,green,5)+dot(269,149-32*p,51,fog,green,5)+
+   line(320,149-32*p,320,112-64*p,green,5)+line(269,149-32*p,269,215-32*p,gray,5)+plate(269,234-32*p,'荷物')+
+   arrow(373,148,373,72,red)+note('ひもを引く',475,109,red)+note('動滑車',117,151)
+ case 'spring':
+  return [160,480].map((x,i)=>{
+   const h=105+p*i*64
+   return line(x-62,51,x+62,51,gray,7)+path('M'+x+' 51'+rep(12,j=>' l'+(j%2?-39:39)+' '+h/12),blue,4)+
+    (i?box(x-40,51+h,80,41,gray):'')
+  }).join('')+line(92,156,560,156,green,3,'5 8')+note('元の下端',303,136,green)+note('伸び',404,198,red)
+ case 'wheel':
+  return dot(320,141,113,white,blue,7)+dot(320,141,40,rose,red,6)+group(line(0,0,0,-113,gray,4)+dot(0,-113,10,blue)+dot(0,-40,9,red),320,141,p*360)+
+   note('輪',145,143)+note('軸',514,143,red)
+ case 'pend':
+  return dot(320,38,7,ink)+group(line(0,0,0,184,gray,6)+box(-44,181,88,18,green)+dot(0,165,20,blue),320,38,37*sin(T*t)*(focus?0:1))+
+   line(320,38,320,256,gray,2,'4 8')+note('通り過ぎる場所',479,245)
+ case 'track':
+  return art.track(focus?-1:0,p,focus?1:t)
+ case 'branch': case 'series':
+  return path('M289 236H80V64H560V236H345',ink,4)+line(289,205,289,267,ink,5)+line(345,218,345,254,ink,5)+
+   text(257,218,'＋')+text(379,218,'−')+(key==='branch'?line(80,147,560,147,ink,4):'')+
+   rep(key==='branch'?2:1,j=>dot(322,64+j*83,27,p>.25?gold:white,ink,3)+group(path('M-18 -18L18 18M-18 18L18 -18',ink),322,64+j*83))+
+   note('電池',459,206)+note('電球',418,52)+(focus?flow(80,141,80,80,q):'')
+ case 'coil':
+  return box(95,93,445,75,gray)+rep(12,i=>group(path('M13 79Q-28 -43 24 -2',gold,8),152+i*26,95,0,i<4?1:ramp(p,(i-4)/10,(i-2)/10)))+
+   rep(4,i=>box(144+i*92,228-p*41,65,18,gray,10))+note('コイル',298,55)+note('鉄心',578,141)+note('クリップ',311,253)
+ case 'dynamo':
+  return dot(185,141,101,white,gray,6)+group(rep(8,i=>group(line(0,0,101,0,gray,3),0,0,i*45))+dot(0,0,11,ink),185,141,p*360)+
+   box(276,83,93,67,green)+path('M369 117H488',ink)+dot(504,119,44,p>.96?fog:gold,ink,4)+
+   note('発電機',342,202)+note('ライト',511,202)
+ case 'mirror':
+  return line(78,222,566,222,ink,10)+arrow(112,59,112+216*p,59+163*p,blue,5)+note('光が当たる点',327,265)+
+   note('鏡の面',514,201)+text(487,93,'？',red,54)
+ case 'bend':
+  return box(67,137,505,118,water)+line(67,137,572,137,sky,4)+dot(199,232,20,gray)+
+   path('M456 65Q490 31 524 65Q490 99 456 65Z',ink,3,white)+dot(490,65,11,ink)+
+   group(line(199,207,199,153,blue,3,'5 8')+text(199,122,'？',blue,32),0,0,0,p)+note('石',135,228)+note('目',557,72)
+ case 'lens':
+  return line(82,143,568,143,gray,3,'4 5')+path('M275 37Q228 143 275 249Q322 143 275 37Z',sky,3,water)+
+   rep(3,i=>line(90,78+65*i,275,78+65*i,red,3)+line(275,78+65*i,275+179*p,mix(78+65*i,143,p),red,3))+
+    dot(454,143,7,red)+note('焦点',477,109,red)+note('軸',547,182)
+ case 'sound':
+  return box(542,57,29,183,gray)+dot(110,144,27,ink)+
+   rep(3,i=>{const u=(t*1.6+i/3)%1;return group(path('M0 -73Q60 0 0 73',sky,5),145+364*u,144,0,.76-.45*u)})+
+   note('音源',110,223)+note('壁',556,272)
+ case 'moon':
+  if(!focus){
+   // Two observations from Earth. Match the changing projected area to the
+   // viewing angle in the subsequent orbit diagram.
+   const disc=(x,a)=>group(dot(0,0,69,'#374e70')+
+     path('M0 -69 A69 69 0 0 1 0 69 A'+abs(69*cos(a))+' 69 0 0 '+(cos(a)>0?0:1)+' 0 -69Z','none',0,'#ffdb71'),x,153)
+   const advance=ramp(t,.22,.68)
+   return box(27,12,586,314,deep,14)+text(320,56,'地球から見た月の形',white,24)+
+     disc(158,.2*PI)+disc(482,(.2+.76*advance)*PI)+
+     arrow(268,153,285+83*advance,153,'#9fc8ff',4)+
+     text(158,275,'ある日の夕方',white,24)+text(482,275,advance===1?'十数日後':advance>0?'数日ごとに…':'同じ月が…',white,24)
+  }
+  return box(70,29,500,224,deep,14)+sun(505,137,28)+rep(3,i=>arrow(445,93+i*44,360,93+i*44,gold,4))+
+    dot(263,137,79,'#425877')+path('M263 58a79 79 0 0 1 0 158Z','none',0,'#ffdb71')+
+    group(arrow(-105,0,-84,0,'#76d6ff',4),263,137,-63*p)+note('暗い側',148,76,white)
+ case 'shadow':
+  return line(77,220,563,220,ink,6)+line(294,124,294,220,green,10)+
+   sun(112+149*p,51)+line(112+149*p,51,294+(182-149*p)*96/73,220,gold,3)+
+   line(295,220,294+(182-149*p)*96/73,220,gray,9)+note('影',381,258)
+ case 'stars':
+  return box(86,37,468,189,deep)+rep(5,i=>dot(151+67*i+44*p,98+42*sin(i*4),i===2?11:5,i===2?gold:white))+
+   text(318,263,'南の空を見たところ')+note('東',46,164)+note('西',595,164)
+ case 'venus':
+  return dot(295,144,71,'none',gray,3)+dot(295,144,116,'none',gray,3)+sun(295,144)+
+   dot(295+71*cos(PI*p),144-71*sin(PI*p),10,green)+dot(411,144,14,blue)+note('地球',478,152)+note('金星',124,149,green)
+ case 'season':
+  return sun(110,144,34)+rep(4,i=>arrow(191,69+50*i,296,69+50*i,gold,4))+
+   group(dot(0,0,88,water,blue,3)+line(-88,0,88,0,green,3)+line(0,-115,0,115,ink,4),407,152,-23.4*p)+
+   note('北極',299,37)+note('南極',532,269)
+ case 'humidity':
+  return box(120,32,401,218,gray)+rep(2,i=>box(131+195*i,44,184,193,water))+
+   rep(10,i=>group(drop(151+i%5*32+(i<5?0:194),101+25*sin(i*3.5)+44*p,9),0,0,0,.15+.85*p))+
+   note('窓ガラス',324,268)
+ case 'front':
+  return box(54,149,262,94,water)+box(316,149,271,94,rose)+rep(5,i=>dot(220+i*48,99-32*sin(PI*i/4),36,gray))+
+   rep(8,i=>line(214+i*34,124+47*((i/8+t*3)%1),211+i*34,136+47*((i/8+t*3)%1),blue,5))+
+   note('寒気',182,218)+note('暖気',440,218,red)
+ case 'breeze':
+  return box(50,192,265,53,water)+box(315,178,267,67,sand)+line(315,42,315,196,gray,6)+
+   path('M315 44l'+(135-270*p)+' 36L315 116Z',red,2,red)+text(183,231,'海')+text(452,231,'陸')+
+   (p<.5?sun(115,82):text(533,94,'夜',ink,28))
+ case 'storm':
+  return rep(3,i=>dot(242,143,43+i*32,'none',sky,2))+text(242,150,'低',blue,34)+
+   rep(5,i=>group(arrow(100,0,94,-27,blue,4),242,143,i*72-120*p))+
+   dot(427,143,13,red)+text(488,148,'町')+note('西',75,151)+note('東',564,151)
+ case 'wave': case 'quake':
+  return box(57,105,523,147,sand)+dot(156,184,13,red)+rep(3,i=>dot(156,184,12+53*((i/3+t)%1),'none',red,3))+
+   rep(2,i=>box(278+210*i,67,48,40,gray)+group(path('M-32 0L0 -27L32 0Z',blue,3,blue),302+i*210,67))+
+   note('震源',265,191,ink)+note('観測点',404,89)
+ case 'river':
+  return box(65,41,511,198,water)+rep(15,i=>dot(117+(i%5)*90,76+143*clamp(p*(i<5?1.4:i<10?.91:.55))+11*sin(i),i<5?16:i<10?8:3,earth))+
+   note('粒の大きさを比べる',320,75)
+ case 'layers':
+  return rep(4,i=>box(81,132+32*i-64*p,478,30,i%2?sand:'#eedccc'))+
+   group(path('M0 0Q-64 -42 0 -47Q64 -42 0 0Z',earth,3,white)+rep(3,i=>line(0,0,-19+i*19,-39,earth,2)),232,205-64*p)+
+   note('貝の化石',418,124,ink)+note('地層',321,248)
+ case 'rocks':
+  return box(83,48,474,186,fog)+rep(36,i=>group(box(-8,-8,16,16,gray),112+i%9*51,78+42*Math.floor(i/9),i*17))+
+   rep(3,i=>group(box(-26*p,-26*p,52*p,52*p,ink),167+i*153,121+42*(i%2),22))+note('粒が集まってできる結晶',320,268)
+ case 'control':
+  return rep(2,i=>group(box(-62,175,124,62,sand)+line(0,175,0,155-(i?25:75)*p,green,6)+leaf(0,155-(i?25:75)*p,18),163+301*i))+
+   sun(97,67)+text(480,50,'暗い')+note('暖かい',164,266,red)+note('寒い',470,266)
+ case 'vessel':
+  return beaker(146,226,63,180,47+108*p)+beaker(336,226,189,180,47+36*p)+
+   rep(8,i=>line(147,65+i*20,162,65+i*20,ink,2))+note('メスシリンダー',177,262)+note('ビーカー',431,262)
+ case 'graph':{
+  const h=Math.min(64,160*p),u=Math.max(0,(160*p-64)/2)
+  return box(232,232-h,176,h,water,0)+box(144,168-u,352,u,water,0)+path('M144 59V168H232V232H408V168H496V59',gray,5)+
+   line(320,33,320,232-h-u,sky,8)+note('水深',464,216)+clock(84,122,38,p*.69)
+ }
+ case 'error':
+  return box(178,176,284,79,gray)+box(229,191,182,47,white)+text(320,224,focus?'？ g':(154+round(sin(t*12)))+' g',ink,30)+
+   dot(286,117,57,red)+dot(349,117,57,red)+line(319,92,334,39,earth,7)+group(leaf(0,0,41),334,68)
+ case 'scope':
+  return dot(318,141,113,white,ink,5)+dot(318,141,13+15*p,sky)+
+   group(dot(383+75*p,141,13,red),0,0,0,1-ramp(p,.32,.61))+note('視野',538,145)
+ }
+ throw Error('No introduction for '+key)
+ }
+ return main()+label
+}
+
+export default function draw([key,k,caption],t) {
+ if(k===0||k===-1)return observation(key,caption,t)
  return art[key](k,ease(t/.77),t)
 }
