@@ -7,6 +7,7 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  root.mkdir()
  for f in Path('.').glob('*'):
   if f.is_file():shutil.copy(f,root)
+ shutil.copytree('movies',root/'movies')
  class Handler(http.server.SimpleHTTPRequestHandler):
   def __init__(self,*args,**kw):super().__init__(*args,directory=folder,**kw)
  s=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)
@@ -25,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  def act(x):page.locator('[data-act="'+x+'"]:visible').first.click()
  start=time.monotonic()
  page.goto(url)
- page.wait_for_selector('.hero')
+ page.wait_for_selector('.featured')
  print('loaded',round((time.monotonic()-start)*1000),'ms',ev('units.length'))
  assert ev('units.length')==57
  page.wait_for_function('navigator.serviceWorker.controller!=null')
@@ -57,7 +58,7 @@ with tempfile.TemporaryDirectory() as folder,sync_playwright() as p:
  assert ev('Object.values(state.deck)[0].due===day()+1')
  go('test/M')
  act('begin')
- page.fill('#testValue','100')
+ page.locator('[data-act^="examOpt:"]').first.click() if page.locator('[data-act^="examOpt:"]').count() else page.fill('#testValue','100')
  act('flag');act('move:1');act('submit');act('confirm')
  assert ev('state.test.done')
  act('endTest')

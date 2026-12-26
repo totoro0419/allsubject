@@ -21,10 +21,18 @@ jobs:
           node tests/audit.cjs
           python3 tests/verify_numbers.py
           python3 tests/verify_challenges.py
+          node studio/build.mjs
+          node tests/films.mjs
+          node tests/numeric-answer.mjs
+          python3 tests/verify_math_films.py
+          node tests/science-movies.mjs
+          node studio/social-verify.mjs
+          git diff --exit-code -- docs/renewal/content-inventory.csv docs/renewal/curriculum-coverage.csv
       - name: Prepare static app
         run: |
           mkdir public
           cp index.html app.webmanifest *.css *.svg *.js rs-notes.md public/
+          cp -r movies public/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: public
