@@ -33,7 +33,13 @@ function domain(id) {
 }
 function filmLine(f, i) {
   const p = state.watch?.[f.id],
-    seen = p?.finished ? '最後まで視聴' : p?.at ? '続き ' + Cinema.format(p.at) : ''
+    seen = p?.finished
+      ? '最後まで視聴'
+      : p?.at
+        ? p.revision === 2
+          ? '続き ' + Cinema.format(p.at)
+          : '続きから'
+        : ''
   return link(
     'watch/' + f.id,
     '<span class="num">' +
@@ -60,7 +66,7 @@ function subjects(current) {
     '<div class="subject-strip">' +
     ['M', 'R', 'J', 'S']
       .map((s) => {
-        const group = course(s),
+        const group = s === 'M' && !state.hideE ? [...course(s), ...course('E')] : course(s),
           n = group.reduce((n, u) => n + filmList(u.id).length, 0)
         return (
           '<a ' +
@@ -101,13 +107,14 @@ function dashboard() {
       const [l, draw] = await Cinema.getFilm(id)
       if (!node.isConnected) return
       const tl = Cinema.timeline(l),
+        resume = Cinema.restoreTime(l, tl, state.watch?.[id] || {}),
         { scene, t } = Cinema.position(
           tl,
-          tab || tl.chapters[1].start + 0.62 * (tl.chapters[1].end - tl.chapters[1].start),
+          resume || tl.chapters[1].start + 0.62 * (tl.chapters[1].end - tl.chapters[1].start),
         )
       node.innerHTML = draw(scene.art, t, l, scene.i)
       node.closest('a').querySelector('.timecode').textContent =
-        (tab ? Cinema.format(tab) + ' / ' : '') + Cinema.format(tl.total)
+        (resume ? Cinema.format(resume) + ' / ' : '') + Cinema.format(tl.total)
     } catch {
       node.parentElement.hidden = true
     }
@@ -289,8 +296,15 @@ function revisit() {
   for (const e of state.events) {
     if (!e.film || !Object.hasOwn(films, e.film) || e.invalid || (state.hideE && e.film.startsWith('E')))
       continue
-    if (e.ok && !e.help) pending.delete(e.q)
-    else pending.set(e.q, e)
+    const scene = Number.isInteger(e.scene)
+      ? e.revision === 2
+        ? e.scene
+        : (films[e.film].mappedQuestions?.[e.scene] ?? e.scene)
+      : null
+    // An edited question still clears the earlier miss for that scene.
+    const key = e.film + '|' + (scene == null ? e.q : 'scene/' + scene)
+    if (e.ok && !e.help) pending.delete(key)
+    else pending.set(key, { ...e, scene })
   }
   const a = Array.from(pending.values()).reverse()
   return (

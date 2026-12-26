@@ -29,7 +29,7 @@ with sync_playwright() as p:
  def button(action):page.locator('[data-player="'+action+'"]').first.click()
  def route(id):
   ev('id=>jump("watch/"+id)',id)
-  page.wait_for_function('id=>state.lastFilm===id&&document.querySelector(".board text")',arg=id)
+  page.wait_for_function('id=>state.lastFilm===id&&document.querySelector(".board:not(:empty)")',arg=id)
  route('M10-meet')
  button('play')
  page.wait_for_timeout(150)
@@ -82,7 +82,10 @@ with sync_playwright() as p:
   page.wait_for_selector('.featured')
   for name in ['M10-meet','S02-wind','J07-textbook0','R10-moon']:
    route(name);button('play');page.wait_for_timeout(200);button('play')
-   assert ev('document.querySelector(".board").textContent.trim().length')
+   assert ev('''() => {
+     const box=document.querySelector(".board").getBBox()
+     return box.width>10&&box.height>10&&document.querySelector(".captions").textContent.trim().length>0
+   }''')
   print("Portable HTML offline, four subjects OK")
  b.close()
 s.shutdown()

@@ -42,7 +42,7 @@ const arrow=(x,y,x2,y2,k,c=blue)=>{
 const stage=(p,k,n)=>p<n?0:p===n?k:1
 // Two paths share the same horizontal scale; the object above each line moves with it.
 function route(p,k){
-  const t=stage(p,k,1),z=stage(p,k,2)
+  const t=p?stage(p,k,1):1,z=p?stage(p,k,2):1
   const x=80+480*t
   let s=txt(320,39,'縮尺　2万5000分の1')+segment(80,131,560,131,line,4)+
     many(7,i=>segment(80+80*i,121,80+80*i,141,ink)+txt(80+i*80,111,i,muted,22))+
@@ -74,11 +74,13 @@ function clocks(p,k){
   const sample=p>=4
   const m=sample?2:9,delta=sample?-3:2
   const z=stage(p,k,sample?6:2)
-  return txt(320,36,'東へ15度進むと1時間先（夏時間なし）',ink,23)+many(2,j=>{
+  return txt(320,36,p===0?'同じ瞬間の二つの時計':p===1?'地球は約24時間で1回転':'東へ15度進むと1時間先（夏時間なし）',ink,23)+many(2,j=>{
     const x=149+j*342,y=167,hr=m+(j?delta*z:0)
     const point=(h,r)=>[x+r*Math.sin(Math.PI*h/6),y-r*Math.cos(Math.PI*h/6)]
-    return circle(x,y,94,'#dce8f8')+circle(x,y,90,white)+many(12,i=>circle(...point(i,79),4,muted))+segment(x,y,...point(hr,53),j?green:blue,7)+segment(x,y,...point(hr*12,71),ink,3)+circle(x,y,7,ink)+
-      txt(x,299,'東経'+(135+(j?15*delta:0))+'度',j?green:blue)
+    return circle(x,y,94,'#dce8f8')+circle(x,y,90,white)+many(12,i=>circle(...point(i,79),4,muted))+(j&&z===0?txt(x,y+13,'？',green,40):
+        segment(x,y,...point(hr,53),j?green:blue,7)+segment(x,y,...point(hr*12,71),ink,3)+circle(x,y,7,ink))+
+      txt(x,299,'東経'+(135+(j?15*delta:0))+'度',j?green:blue)+
+      (sample?txt(x,330,j?(z>=.99?'月曜 午後11時':'何曜日？'):'火曜 午前2時',muted,22):'')
   })+txt(320,170,String(Math.abs(delta)*15)+'度',red,23)+
     (delta>0?arrow(267,196,374,196,z):arrow(374,196,267,196,z))
 }
@@ -87,7 +89,18 @@ const climate={
  '東京':[[59.7,56.5,116,133.7,139.7,167.8,156.2,154.7,224.9,234.8,96.3,57.9],[5.4,6.1,9.4,14.3,18.8,21.9,25.7,26.9,23.3,18,12.5,7.7]]
 }
 function rain(p,k){
-  const city=p<3||p>6?'新潟':'東京'
+  if(p>=4&&p<=7){
+    // Compare the same month on shared, labelled scales. Numerical clues appear after the pause.
+    return txt(320,32,'1月の平年値　気象庁 1991〜2020年',ink,23)+
+      txt(32,44,'mm',blue,21)+txt(603,44,'℃',red,21)+
+      many(3,i=>segment(75,266-96*i,566,266-96*i,line,2)+txt(40,274-i*96,i*100,blue,22)+txt(596,274-i*96,i*10,red,22))+
+      ['新潟','東京'].map((city,j)=>{
+        const x=193+j*260, [rain,temp]=climate[city], h=rain[0]*.96,y=266-temp[0]*9.6
+        return rect(x-62,266-h,75,h,blue,3)+segment(x+16,y,x+78,y,red,4)+circle(x+47,y,6,red)+
+          txt(x,304,city)+(p>=6?txt(x-25,254-h,rain[0],blue,21)+txt(x+47,y-12,temp[0],red,21):'')
+      }).join('')+txt(320,333,'青は降水量　赤は平均気温',muted,20)
+  }
+  const city=p===3?'東京':'新潟'
   const [rain,temp]=climate[city]
   const b=stage(p,k,city==='東京'?3:1),d=stage(p,k,city==='東京'?3:2)
   return txt(320,33,city+'　気象庁平年値 1991〜2020年',ink,24)+
@@ -151,7 +164,9 @@ function japan(p,k,args){
   if(!map)throw new Error('Japan outline data required')
   const colors=[blue,green,red],lines=pairs.map(x=>x.split('|'))
   const regions=lines.map(x=>x[0].split(','))
-  const detail=p&&details[lines[0][0]]
+  // The Nagano → Niigata route only belongs to the Shinano River lesson.
+  // The upland/coast comparison must also show Kochi, outside that close-up.
+  const detail=p&&lines[1][0]!=='kochi'&&details[lines[0][0]]
   const [left,top,w,h]=detail?detail.box:[0,0,438,516]
   const scale=Math.min(242/w,301/h), tx=131-(left+w*.5)*scale,ty=170-(top+h*.5)*scale
   const clip='scope-'+lines[0][0].replaceAll(',','-')+'-'+lines[1][0].split(',')[0]
@@ -159,7 +174,7 @@ function japan(p,k,args){
   s+=map.locations.map(({id,path})=>{
     const i=regions.findIndex(r=>r.includes(id))
     if(i<0&&detail&&!detail.near.split(' ').includes(id))return ''
-    return `<path d="${path}" fill="${i<0||p<i+1?'#cad9e9':colors[i]}" stroke="#fff" stroke-width="${1/scale}"/>`
+    return `<path d="${path}" fill="${i<0||p>0&&p<i+1?'#cad9e9':colors[i]}" stroke="#fff" stroke-width="${1/scale}"/>`
   }).join('')+'</g>'
   if(detail?.routes)detail.routes.forEach(([x,y,u,v],i)=>{
     const zh=stage(p,k,detail.routes.length===1?2:i+1),a=tx+x*scale,b=ty+y*scale,d=tx+u*scale,e=ty+v*scale
@@ -169,7 +184,7 @@ function japan(p,k,args){
     const y=105+i*102
     return rect(275,y-16,16,16,colors[i],3)+txt(309,y,name,colors[i],24,'start')+
       segment(309,y+12,593,y+12,colors[i],3,stage(p,k,i+1))+
-      (stage(p,k,i+1)>.55?txt(309,y+44,note,ink,22,'start'):'')
+      (stage(p,k,i+1)>.55?txt(309,y+44,p>=6&&p<=7&&lines[0][0]==='hokkaido'&&i===0?'石狩平野の水田':note,ink,22,'start'):'')
   }).join('')+(detail?.routes?txt(445,306,'矢印は移動の向きの模式図',muted,21):'')
 }
 // Chronology in ordinal slots. Equal spacing denotes event order only.
@@ -238,11 +253,108 @@ function index(p,k){
   }).join('')+txt(320,319,'上は基準年　下は比較する年',muted,22)
 }
 
-const models={index,purchasing,timeline,exchange,seats,proportion,route,grid,contours,clocks,rain,chain,compare,bars,japan}
+// Two simple sketches place each inquiry before the graphs, figures and dates.
+function opening([id,title,left,right],k){
+ const two=(i,name,c,b)=>{
+   const person=(x,y,z=1)=>`<g transform="translate(${x} ${y}) scale(${z})">`+
+     circle(0,-23,15,c)+path('M-25 36V18Q-23 -2 0 -2Q23 -2 25 18V36Z',c,3,b)+'</g>'
+   const cloud=path('M-47 2C-74 1 -72 -37 -39 -36 C-28 -75 23 -67 30 -37 C68 -42 73 2 43 2Z',c,4,b)
+   const house=path('M-48 41V-5L0 -39L48 -5V41H-48Z',c,4,b)+rect(-10,5,20,36,c)
+   const coin=circle(0,0,44,b)+circle(0,0,37,c)+txt(0,15,/ドル/.test(name)?'$':'¥',white,44)
+   const book=path('M0 -30Q-25 -50 -60 -38V34Q-24 22 0 40Q24 22 60 34V-38Q25 -50 0 -30M0 -30V38',c,4,b)+many(3,j=>segment(15,-13+14*j,46,-18+14*j,c,3))
+   if(id==='S01-map')return path(i?'M-90 10L-59 24L-9 -17L55 23L90 10':'M-90 10H90',c,6,'none',.4+.6*k)+circle(-90,10,8,c)+circle(90,10,8,c)
+   if(id==='S01-slope')return path(i?'M-88 41L80 -43V41Z':'M-18 41L43 -43V41Z',c,4,b)
+   if(id==='S01-grid')return circle(0,0,49,b)+(i?arrow(-55,0,60,0,1,c):arrow(0,55,0,-60,1,c))
+   if(id==='S01-hour')return circle(0,0,52,b)+circle(0,0,48,c)+circle(0,0,43,white)+segment(0,0,0,-34,c,4)+segment(0,0,i?-17:21,-15,c,6)+circle(0,0,4,c)
+   if(/雪|上流の空|雨|台風/.test(name))return cloud+many(5,j=>circle(-42+j*21,13+((k*28+j*12)%35),5,c))
+   if(/晴れ|暖かい畑/.test(name))return many(8,j=>`<g transform="rotate(${45*j})">${segment(0,-42,0,-52,c,5)}</g>`)+circle(0,0,31,'#fabb46')
+   if(/温度/.test(name))return path('M-12 10V-39Q0 -58 12 -39V10A23 23 0 1 1 -12 10',c,4,b)+circle(0,28,15,c)+segment(0,26,0,-22,c,9)
+   if(/魚/.test(name))return path('M-33 0Q2 -54 63 0Q2 54 -33 0L-64 24V-24Z',c,4,b)+circle(34,-4,4,c)
+   if(/川|海から|航路|船|港/.test(name))return path('M-65 1L-44 32H41L66 1H-65ZM-29 1V-22H37V1M-12 -22V-42H13V-22',c,4,b)+path('M-80 43Q-60 30 -40 43T0 43T40 43T80 43',sea,4)
+   if(/鉄道|バス|道路|トラック/.test(name))return rect(-61,-32,122,60,c,8)+many(4,j=>rect(-51+27*j,-23,21,24,white,3))+many(2,j=>circle(-37+74*j,30,13,c)+circle(-37+74*j,30,7,white))
+   if(/高原|村の畑/.test(name))return path('M-82 39L-18 -51L47 39Z M-19 39L31 -22L82 39Z',c,4,b)
+   if(/田|畑|育つ|水が|使う量/.test(name))return many(3,j=>move(-60+60*j,0,segment(0,43,0,-13,c,5)+path('M0 8Q-25 7 -25 -20Q0 -20 0 8M0 -3Q22 -7 23 -38Q0 -33 0 -3',c,3,b)))+segment(-88,43,88,43,c)
+   if(/丸い/.test(name))return circle(0,0,45,c)
+   if(/四角い|広さ/.test(name))return rect(-45,-45,90,90,c,2)
+   if(/円|ドル|費用|工事代|返済|税を|値段|油を|米を/.test(name))return coin
+   if(/熱量|食べ物/.test(name))return path('M-48 0Q-47 40 0 40Q47 40 48 0Z',c,4,b)+many(3,j=>path('M'+(-24+24*j)+' -13q-9 -10 0 -20t0 -20',c,4))
+   if(/時代|絵|日記|意見|法律|提案|議会|制度/.test(name))return book
+   if(/町|店|家$|国$|建|温室|工場|作業場|平地|土地|裁く|生活|沖縄|本全体|万|市長|大仏|門を/.test(name))return house
+   if(/子ども|年齢|学|医療|家族|人の数|全員|賛成|国の|代表|仲間|負担/.test(name))return person(-45,6,.82)+person(45,6,.82)+person(0,0,1.16)
+   return person(0,0,1.3)
+ }
+ return label(320,61,title,ink,595,30)+circle(320,167,30,pale)+txt(320,178,'？',ink,33)+
+    [left,right].map((name,j)=>{
+      const x=j?482:158,c=j?green:blue,b=j?'#d5f2e8':'#dcecff'
+      return move(x,167,two(j,name,c,b))+label(x,280,name,c,298,27)
+    }).join('')
+}
+
+function exports(p,k){
+  // Each strip represents the same 100 bundles, before and after the increase.
+  const fill=stage(p,k,6)
+  return txt(320,39,'生糸100束を国内と海外で分ける例')+
+    ['以前','変化後'].map((s,j)=>{
+      const y=81+j*98, abroad=20+20*j
+      return txt(77,y+33,s)+rect(149,y,400,49,pale)+rect(149,y,4*abroad,49,blue)+
+        rect(149+4*abroad,y,4*(100-abroad)*fill,49,green)+
+        txt(149+2*abroad,y+32,abroad+'束',white,22)+
+        txt(349+2*abroad,y+32,fill>.98?(100-abroad)+'束':'？',fill>.55?white:ink,23)
+    }).join('')+txt(320,298,'左は輸出分　右は国内向け',muted,23)
+}
+function mounds(p,k){
+  return txt(320,44,'遠くの古墳を真上から見比べる')+
+    ['近畿の例','別の地域の例'].map((s,i)=>{
+      const c=i?green:blue
+      return move(160+320*i,155,`<g transform="rotate(${i?38*(1-stage(p,k,6)):0}) scale(${i?.85:1})">`+
+        circle(0,-31,61,c)+path('M-32 12L-61 87H61L32 12Z',c,2,c)+'</g>')+
+        txt(160+i*320,283,s,c)
+    }).join('')+txt(320,327,'前方後円墳の形の模式図',muted,22)
+}
+
+function release(p,k){
+  return txt(320,42,'同じ数の魚を放した二つの年（仮定）')+
+    ['ある年','別の年'].map((s,j)=>{
+      const y=117+104*j,c=j?green:blue
+      return txt(73,y+11,s,c,23)+many(10,i=>circle(151+i*36,y,15,p<6?line:i<(j+2)*stage(p,k,6)?c:line))+
+        txt(572,y+9,p<6?'100匹':10*Math.ceil((j+2)*stage(p,k,6))+'匹',c)
+    }).join('')+txt(320,308,p<6?'丸一つが10匹　何匹育つ？':'色の濃いところが育った数の例',muted,23)
+}
+function density(p,k){
+  if(p<6)return bars(p,k,['二つの市の総人口（万人）','面積　A市40km²　B市150km²',['A市',8],['B市',15]])
+  return bars(2,1,['同じ広さに何人住む？','1km²あたりの人数（人）',['A市',2000],['B市',1000]])
+}
+function currency(p,k){
+  return p<6?bars(p,k,['1ドル買うのに必要な円（仮定）','この値段で200ドル分を買う',['以前',100],['現在',120]]):
+     bars(p===6?2:3,k,['200ドルの材料代','単位は円。売り値はどちらも10万円',['以前',20000],['現在',24000]])
+}
+function freight(p,k){
+ if(p<6)return compare(p,k,['同じ重さの荷物で比較','道路だけ|トラック|400km','乗り継ぎ|鉄道 500km|道路 30km'])
+ const w=stage(p,k,6)
+ return txt(320,40,'トラックで何km分の排出量？')+
+  txt(83,111,'道路だけ')+rect(156,80,400,40,blue)+txt(575,108,'400',blue,23,'start')+
+  txt(83,207,'乗り継ぎ')+rect(156,178,100*w,40,green)+rect(156+100*w,178,30,40,blue)+
+  (w>.95?txt(315,208,'100 ＋ 30 ＝ 130',ink,24,'start'):'')+
+  txt(325,287,'鉄道 500 ÷ 5',green,24)+txt(325,322,'トラック 30 はそのまま',blue,23)
+}
+function burden(p,k){
+ return txt(320,44,'地価100円の土地で収入だけが変わる例')+
+  ['普段','不作'].map((s,j)=>{
+    const y=90+100*j
+    return txt(63,y+30,s)+rect(132,y,j?186:372,41,line)+
+     (p>=6?rect(132,y,55.8*stage(p,k,6),41,blue):'')+
+     txt(524,y+28,j?'10円':'20円',ink,23,'start')+
+     (p>=7?txt(205,y+27,j?'30％':'15％',ink,23,'start'):'')
+   }).join('')+txt(320,311,p>=6?'棒全体は収入、濃い部分が税の3円':'税のもとになるのは地価と収入のどちら？',muted,22)
+}
+
+const models={exports,release,freight,currency,density,burden,mounds,index,purchasing,timeline,exchange,seats,proportion,route,grid,contours,clocks,rain,chain,compare,bars,japan}
 
 export default function draw(art,t){
   const [kind,...args]=art
-  const p=args.pop(),k=clamp(t/.76)
+  const k=clamp(t/.76)
+  if(kind==='opening')return opening(args,k)
+  const p=args.pop()
   if(kind==='wind')return wind(p,k)
   if(models[kind])return models[kind](p,k,args)
   throw new Error('Unknown geography model: '+kind)

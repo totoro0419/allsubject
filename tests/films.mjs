@@ -9,6 +9,12 @@ for (const f of 'scope math science japanese society kanji map math-guide jp-gui
 )) {
   vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), env)
 }
+vm.runInContext(fs.readFileSync('reading.js', 'utf8'), env)
+const previous = JSON.parse(fs.readFileSync('studio/time-v1.json', 'utf8'))
+const openings = new Set()
+let migrated = 0,
+  oldQuestions = 0,
+  paragraphs = 0
 const engine = vm.runInContext('Cinema', env)
 globalThis.jpMap = env.jpMap
 const { units, films, subjectArt } = env
@@ -45,6 +51,50 @@ for (let u of units) {
     assertAt(scenes.length >= 4 && scenes.some((s) => s.question) && meta.n >= 1, key, 'structure')
     const tl = engine.timeline(l)
     assertAt(tl.total > 0 && tl.chapters.length === scenes.length, key, 'timeline')
+    assertAt(
+      scenes[0].text !== l.goal && !scenes[0].question && !openings.has(scenes[0].text),
+      key,
+      'opening',
+    )
+    openings.add(scenes[0].text)
+    const exampleAt = scenes.findIndex((s) => s.example || s.title.includes('例題') || s.text === l.example)
+    assertAt(
+      exampleAt > 0 && scenes.some((s, i) => i >= exampleAt && s.question),
+      key,
+      'missing worked example',
+    )
+    if (key.includes('-textbook')) {
+      const passages = scenes.filter((s) => s.art[0] === 'paragraph' && !s.art[2])
+      const original = env.readingTexts[+key.split('textbook')[1]][3]
+      assertAt(
+        passages.length === original.length &&
+          passages.every((s, i) => s.text === original[i] && s.art[1] === original[i]),
+        key,
+        'incomplete text',
+      )
+      paragraphs += passages.length
+    }
+    let oldEnd = 0,
+      oldChapter = -1
+    for (const [j, [title, end, asked]] of (previous[key] || []).entries()) {
+      const at = engine.restoreTime(l, tl, { at: (oldEnd + end) / 2 })
+      const step = engine.position(tl, at).scene
+      assertAt(
+        step.i >= oldChapter &&
+          step.i === l.legacy[j][1] &&
+          engine.restoreTime(l, tl, { at, revision: 2 }) === at,
+        key,
+        j,
+        'resume',
+      )
+      if (asked) {
+        assertAt(step.question && meta.mappedQuestions[j] === step.i, key, j, 'review target')
+        oldQuestions++
+      }
+      oldEnd = end
+      oldChapter = step.i
+      migrated++
+    }
     let changing = false
     for (const [i, s] of scenes.entries()) {
       count++
@@ -99,6 +149,10 @@ for (let u of units) {
 }
 console.log({
   lectures: fcount,
+  openings: openings.size,
+  paragraphs,
+  migrated,
+  oldQuestions,
   scenes: count,
   questions: ask,
   exercises: problems,

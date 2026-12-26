@@ -8,6 +8,26 @@ for (const source of 'scope math science japanese society kanji map lab math-gui
 ))
   vm.runInContext(fs.readFileSync(source + '.js', 'utf8'), work)
 const { units, guides, kanji, readingTexts, challenges, scope } = work
+// Each persisted viewing position in the first film release was an absolute
+// second. Keep the original chapter boundary when a lesson gets a new opening.
+const previous = JSON.parse(fs.readFileSync('studio/time-v1.json', 'utf8'))
+function legacyMap(id, scenes) {
+  const before = previous[id] || []
+  const questions = scenes.flatMap((s, i) => (s.question ? [i] : []))
+  let q = 0
+  return before.map(([title, end, asked], i) => {
+    const nth = before.slice(0, i).filter((s) => s[0] === title).length
+    const matches = scenes.flatMap((s, k) => (s.title === title ? [k] : []))
+    const target = asked
+      ? questions[q++]
+      : i === 0
+        ? 0
+        : i === before.length - 1
+          ? scenes.length - 1
+          : (matches[nth] ?? matches.at(-1))
+    return [end, target ?? Math.round(((scenes.length - 1) * i) / (before.length - 1))]
+  })
+}
 const preview = process.argv.includes('--preview')
 const connections = {},
   prompts = {},
@@ -121,10 +141,12 @@ for (const source of new Set(Object.values(stages))) {
       fronts.add(c[0])
       group.cards.push(c)
     }
-    if (id.includes('-textbook')) {
-      for (const sc of scenes) if (/^第[0-9]+段落$/.test(sc.title)) sc.art = ['paragraph']
-    }
+    const legacy = legacyMap(id, scenes)
+    const mappedQuestions = Object.fromEntries(
+      (previous[id] || []).flatMap((s, i) => (s[2] ? [[i, legacy[i][1]]] : [])),
+    )
     catalog[id] = {
+      mappedQuestions,
       id,
       unit,
       title,
@@ -136,7 +158,7 @@ for (const source of new Set(Object.values(stages))) {
       first: first < 0 ? Math.min(scenes.length - 1, Math.max(0, qidx + 1)) : first,
       steps: scenes.length,
     }
-    ;(byUnit[unit] ??= []).push({ id, title, goal, example, scenes })
+    ;(byUnit[unit] ??= []).push({ id, title, goal, example, scenes, legacy })
     coverage.push([
       unit,
       id,

@@ -24,7 +24,11 @@ let steps=0
 for(const l of all){
  assert(l.problems.some(q=>q[4]==='第一手'),l.id)
  assert(l.problems.some(q=>q[4]!=='第一手'),l.id)
- assert(l.scenes.some(s=>s.text===l.example),l.id)
+ const [opening,guide]=l.scenes
+ assert(opening.text.includes('？')&&!opening.question,l.id)
+ assert(guide.art[1]===-1&&guide.art[2]&&!guide.question,l.id)
+ assert(l.scenes.some(s=>s.text===l.example&&s.title==='例題'&&s.question?.length===5),l.id)
+ assert.equal(new Set(l.scenes.map(s=>JSON.stringify(s.art))).size,l.scenes.length,l.id)
  for(const s of l.scenes){
   for(let n=0;n<=10;n++){
    const svg=draw(s.art,n/10)

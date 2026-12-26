@@ -108,7 +108,7 @@ with sync_playwright() as p:
  prompt=ev("""async()=>{const [l]=await Cinema.getFilm('M10-meet'),s=Cinema.timeline(l).chapters.find(s=>s.question);return [s.end,s.question]}""")
  for i in [2,1]:
   seek(prompt[0]-.4);ctl('play')
-  page.wait_for_selector('dialog.prompt[open]')
+  page.wait_for_selector('.studio.questioning .prompt:visible')
   page.get_by_role('button',name=prompt[1][i],exact=True).click()
   assert ev('state.events.at(-1).ok')==(i==1)
   ctl('carry');page.wait_for_timeout(160);ctl('play')
