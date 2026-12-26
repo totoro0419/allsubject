@@ -14,8 +14,13 @@ const Cinema = (() => {
   .replace(/(\d+)\s*[／/]\s*(\d+)/g,'$2ぶんの$1').replace(/(\d+)\s*:\s*(\d+)/g,'$1たい$2')
   .replace(/(\d)\s*(km|cm|mm|m)([23])/g,(_,n,u,p)=>n+(p==='2'?'平方':'立方')+({km:'キロメートル',m:'メートル',cm:'センチメートル',mm:'ミリメートル'}[u]))
   .replace(/(\d)\s*(km|cm|mm|mL|m|kg|g|L|%|°C|°|円|人|秒|分|時|倍)/g,(_,n,u)=>n+({km:'キロメートル',cm:'センチメートル',mm:'ミリメートル',m:'メートル',kg:'キログラム',g:'グラム',mL:'ミリリットル',L:'リットル','%':'パーセント','°C':'度','°':'度'}[u]||u))
+  .replace(/(^|[\s(=、])[-−](?=\d)/g,'$1マイナス').replace(/(\d)-(\d)/g,'$1ひく$2')
   .replace(/[×÷+=−→□△]/g,s=>({'×':'かける','÷':'わる','+':'たす','=':'は、','−':'ひく','→':'、次に','□':'しかく','△':'さんかく'}[s]))
-  .replace(/上弦/g,'じょうげん').replace(/下弦/g,'かげん').replace(/一辺/g,'いっぺん').replace(/水面/g,'すいめん').replace(/食塩水/g,'しょくえんすい').replace(/(\d)分後/g,'$1ぷんご').replace(/([24579])ぷんご/g,'$1ふんご')
+  .replace(/上弦/g,'じょうげん').replace(/下弦/g,'かげん').replace(/一辺/g,'いっぺん').replace(/水面/g,'すいめん').replace(/食塩水/g,'しょくえんすい') .replace(/(\d+)分後/g,(_,n)=>n+(/[013468]$/.test(n)?'ぷんご':'ふんご'))
+  .replace(/(\d)−/g,'$1ひく').replace(/清少納言/g,'せいしょうなごん').replace(/方丈記/g,'ほうじょうき').replace(/徒然草/g,'つれづれぐさ')
+  .replace(/兼好法師/g,'けんこうほうし').replace(/更級日記/g,'さらしなにっき').replace(/鴨長明/g,'かものちょうめい')
+  .replace(/推敲/g,'すいこう').replace(/問屋/g,'とんや').replace(/令制国/g,'りょうせいこく').replace(/月食/g,'げっしょく').replace(/生糸/g,'きいと')
+  .replace(/(\d)分の(\d)/g,'$1ぶんの$2')
  function clauses(text){
    const parts=text.match(/[^。！？!?\n]+[。！？!?\n]*[」』）]?|[。！？!?\n]+/gu)||[text]
    const out=[]
@@ -69,7 +74,10 @@ const Cinema = (() => {
     host.innerHTML='<p class="narrow gap" role="status">授業を読み込み中…</p>'
     try{
       const [film,draw]=await getFilm(id)
-      if(!disposed)stop=mount(host,film,draw,jumpTo)
+      if(!disposed){
+        stop=mount(host,film,draw,jumpTo)
+        if(jumpTo!==undefined){history.replaceState(null,'','#watch/'+id);param=undefined}
+      }
     }catch(e){
       if(disposed)return
       console.error(e)
@@ -92,7 +100,8 @@ const Cinema = (() => {
    const btnAt=x=>local('[data-player="'+x+'"]')
    const practice=link('quiz/'+unit+'/'+info.qi,'自分で解く '+ic('arrow',18),'primary')
    const ordered=Object.values(films).filter(f=>f.unit===unit),next=ordered[ordered.indexOf(info)+1]
-   const onward='<div class="flex follow">'+practice+(info.nc?link('deck/'+unit+'/'+id,'暗記カード','outline'):'')+(next?link('watch/'+next.id,'次の授業','link'):link('test/'+unit,'単元テスト','link'))+'</div>'
+   const reader=id.match(/-textbook(\d+)$/)
+   const onward='<div class="flex follow">'+practice+(reader?link('reading/'+reader[1],'全文と設問','outline'):'')+(info.nc?link('deck/'+unit+'/'+id,'暗記カード','outline'):'')+(next?link('watch/'+next.id,'次の授業','link'):link('test/'+unit,'単元テスト','link'))+'</div>'
    host.className='studio'
    host.setAttribute('style',color(k).slice(7,-1))
    host.innerHTML=`<div class="film-head">
@@ -143,6 +152,7 @@ const Cinema = (() => {
    function speak(){
      if(!playing||!voice||state.narrate===false||cue===spoken)return
      const mark=++serial
+     // Speech starts on a short caption boundary. Never queue text from a previous position.
      const say=new SpeechSynthesisUtterance(cue.spoken)
      say.lang='ja-JP';say.voice=voice;say.rate=rate;spoken=cue;speaking=true
      deadline=performance.now()+1000*(3+2.2*(cue.end-cue.start)/rate)
@@ -173,7 +183,9 @@ const Cinema = (() => {
      if(cue!==at.cue||force){cue=at.cue;cap.textContent=cue.text}
      if(force||time!==lastDraw){
        const svg=draw(scene.art,at.t,lesson,scene.i)
-       if(svg!==previous)board.innerHTML=previous=svg
+       if(svg!==previous){
+         board.innerHTML=previous=svg
+       }
        lastDraw=time
      }
      const stamp=format(time)
@@ -230,7 +242,7 @@ const Cinema = (() => {
    function transcript(){
      const back=playing
      pause();textMode=!textMode
-     local('.theater').hidden=textMode;read.hidden=!textMode;setPressed('read',textMode)
+     local('.theater').hidden=textMode;read.hidden=!textMode;btnAt('list').disabled=textMode;setPressed('read',textMode)
      btnAt('read').innerHTML=textMode?ic('play')+'映像':ic('learn')+'<span>文章</span>'
      btnAt('read').setAttribute('aria-label',textMode?'映像モード':'文章モード')
      host.classList.toggle('reading-mode',textMode)
@@ -249,8 +261,13 @@ const Cinema = (() => {
        case 'ahead':jumpTime(time+5);break
        case 'replay':jumpTime(scene.start,true);break
        case 'from':transcript();jumpTime(chapters[b.dataset.pos].start,false);host.scrollIntoView();break
-       case 'go':jumpTime(chapters[b.dataset.pos].start);host.classList.remove('outline-open');break
-       case 'list':case 'hide':host.classList.toggle('outline-open');break
+       case 'go':jumpTime(chapters[b.dataset.pos].start);host.classList.remove('outline-open');host.scrollIntoView();break
+       case 'list':case 'hide':{
+         const open=host.classList.toggle('outline-open')
+         if(open){if(playing)pause();local('.chapters').scrollIntoView({block:'nearest'})}
+         else host.scrollIntoView()
+         break
+       }
        case 'read':transcript();break
        case 'bookmark':p.star=!p.star;setPressed('bookmark',p.star);shout(p.star?'しおりに保存しました':'しおりを外しました');break
        case 'zoom':setPressed('zoom',host.classList.toggle('zoomed'));break

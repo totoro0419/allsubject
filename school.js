@@ -24,7 +24,7 @@ function subjects(current){
 }
 function dashboard(){
  const intended=suggested(),d=dueKeys().length
- const last=films[state.lastFilm]
+ const last=Object.hasOwn(films,state.lastFilm)&&films[state.lastFilm]
  const recent=last&&!(last.id[0]==='E'&&state.hideE)
  const f=recent?last:state.last||state.goal.length?filmList(intended.id)[0]:films['M10-meet']
  const label=recent?'前回の続き':state.goal.length?'家族からの課題':'おすすめの授業'
@@ -85,14 +85,14 @@ function unitFilms(u){
 const causes=['知識','原理の理解','読み違い','着眼点','解法選択','途中処理','計算','記述要素']
 const qt=(q,i)=>q[5]?.kind||levels[i]||'追加演習'
 function related(q,u,cause){
- const f=films[q[5]?.film]||filmList(u.id)[0]
+ const f=films[q[5]?.film]||films[baseFilm[u.id][u.qs.indexOf(q)]]||filmList(u.id)[0]
  if(!f)return ''
  return link('watch/'+f.id+'/'+(cause==='知識'||cause==='原理の理解'?0:f.first),ic('replay',18)+' '+esc(f.title),'link')
 }
 function options(q,d,forTest=false){
  const opts=q[5]?.opts
  if(!opts)return ''
- d.order??=shuffle(Object.keys(opts))
+ if(!Array.isArray(d.order)||[...d.order].sort().join()!==Object.keys(opts).join())d.order=shuffle(Object.keys(opts))
  return '<div class="answers">'+d.order.map(n=>btn((forTest?'examOpt':'pick')+':'+n,esc(opts[n]),'outline'+(d.value===opts[n]?' selected':''),'aria-pressed="'+(d.value===opts[n])+'"')).join('')+'</div>'
 }
 function guidance(q,d){
@@ -106,14 +106,14 @@ function criteria(q){
 function revisit(){
  const pending=new Map()
  for(const e of state.events){
-   if(!e.film||!films[e.film]||e.invalid||state.hideE&&e.film.startsWith('E'))continue
+   if(!e.film||!Object.hasOwn(films,e.film)||e.invalid||state.hideE&&e.film.startsWith('E'))continue
    if(e.ok&&!e.help)pending.delete(e.q)
    else pending.set(e.q,e)
  }
  const a=Array.from(pending.values()).reverse()
  return (a.length?section('考え方を見直す',sub(a.length+'件'))+list(a.slice(0,12).map(e=>{
    const f=films[e.film]
-   return link('watch/'+e.film+'/'+(e.scene??(['知識','原理の理解'].includes(e.cause)?0:f.first)),ic('replay')+'<div>'+esc(e.cause||(e.help?'ヒント使用':e.kind||'授業中の問い'))+sub(esc(e.q))+'</div>','item')
+   return link('watch/'+e.film+'/'+(Number.isInteger(e.scene)?e.scene:(['知識','原理の理解'].includes(e.cause)?0:f.first)),ic('replay')+'<div>'+esc(e.cause||(e.help?'ヒント使用':e.kind||'授業中の問い'))+sub(esc(e.q))+'</div>','item')
  }).join('')):'')+filmMarks()
 }
 function testMenu(){
@@ -128,11 +128,16 @@ function testPool(){
  for(const u of entries)u.qs.forEach((q,i)=>{
    const kind=qt(q,i)
    if($('#fresh').checked&&past.has(q[0]))return
+   if(mode==='first'&&stepsByQuestion[u.id+':'+i]&&(!hard||['発展','応用','転移','初見に挑戦'].includes(kind))){
+     const x={id:u.id,i,step:true}
+     if(!$('#fresh').checked||!past.has(testQuestion(x)[0]))pool.push(x)
+     return
+   }
    if(mode==='first'&&kind!=='第一手'||mode==='transfer'&&!['初見に挑戦','転移'].includes(kind)||mode==='write'&&kind!=='記述')return
-   if(hard&&!['発展','応用','転移','初見に挑戦'].includes(kind))return
+   if(hard&&mode!=='first'&&!['発展','応用','転移','初見に挑戦'].includes(kind))return
    pool.push({id:u.id,i})
  })
- return shuffle(pool).sort((a,b)=>Number(past.has(byId[a.id].qs[a.i][0]))-Number(past.has(byId[b.id].qs[b.i][0])))
+ return shuffle(pool).sort((a,b)=>Number(past.has(testQuestion(a)[0]))-Number(past.has(testQuestion(b)[0])))
 }
 async function offlineInfo(){
  const panel=$('#offline')
@@ -164,4 +169,19 @@ async function downloadFilms(el){
  }catch{
    el.disabled=false;el.textContent='保存を再試行';notify('通信または空き容量を確認してください')
  }
+}
+// Embedded first moves share the base exercise id, but do not count as solving it.
+function firstStep(u,i,d){
+ const step=stepsByQuestion[u.id+':'+i]
+ if(!step)return ''
+ if(!d.openStep&&!d.end)return btn('openStep','第一手から考える '+ic('go',16),'link')
+ const [q,a,b,c,why]=step
+ if(d.reason!=null||d.end)return '<div class="hint gap"><b>'+(d.reason==null?'着眼点':d.reason===1?'第一手は正解':'第一手を確認')+'</b><p>'+esc(q)+'</p><p>'+esc(a)+'。'+esc(why)+'</p></div>'
+ if(!Array.isArray(d.steps)||d.steps.slice().sort().join()!=='1,2,3')d.steps=shuffle([1,2,3])
+ return '<div class="hint gap"><strong>'+esc(q)+'</strong><div class="answers">'+d.steps.map(n=>btn('reason:'+n,esc(step[n]),'outline')).join('')+'</div></div>'
+}
+function testQuestion(x){
+ const base=byId[x.id].qs[x.i],s=x.step&&stepsByQuestion[x.id+':'+x.i]
+ if(!s)return base
+ return [base[0]+'　'+s[0],s[1],s[4],base[3],null,{kind:'第一手',film:baseFilm[x.id][x.i],opts:s.slice(1,4)}]
 }

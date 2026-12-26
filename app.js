@@ -454,12 +454,13 @@ function quiz() {
   return `<div class="narrow" ${color(arg[0])}>${titleRow(u.title, 'unit/' + arg)}
  ${box(
    `${row('<span class="pill">' + qt(q,i) + '</span>', sub(i + 1 + ' / ' + u.qs.length))}
- <p class="question">${q[0]}</p>
- ${d.end ? `<h3 class="${d.ok ? 'good' : 'bad'}">${d.ok ? d.hint?'正解（ヒント使用）':d.show?'自己採点で正解':'正解！' : 'もう一度考えよう'}</h3>${sub('あなたの答え　' + esc(d.value || '未回答'))}` : options(q,d) || `<textarea id="response" placeholder="${self ? '自分の言葉で説明しよう' : '答えを入力（数値の単位は不要）'}">${esc(d.value)}</textarea>`}
+ <p class="question">${esc(q[0])}</p>
+ ${firstStep(u,i,d)}
+ ${d.end ? `<h3 class="${d.ok ? 'good' : 'bad'}">${d.ok ? (d.hint||d.usedStep)?'正解（ヒント使用）':d.show?'自己採点で正解':'正解！' : 'もう一度考えよう'}</h3>${sub('あなたの答え　' + esc(d.value || '未回答'))}` : options(q,d) || `<textarea id="response" placeholder="${self ? '自分の言葉で説明しよう' : '答えを入力（数値の単位は不要）'}">${esc(d.value)}</textarea>`}
  ${d.show || d.end ? `<div class="answer"><strong>${self ? '解答例' : '答え'}　${q[1].replace(/^※/, '').split('|')[0]}</strong><p class="lesson">${q[2]}</p></div>${criteria(q)}${alternate(q[4])}` : ''}
  ${
    d.end
-     ? `<div class="flex">${btn('retry', 'もう一度', 'outline')}${link(i + 1 < u.qs.length ? 'quiz/' + arg + '/' + (i + 1) : 'unit/' + arg, i + 1 < u.qs.length ? '次の問題へ' : '単元に戻る', 'primary')}</div>
+     ? `<div class="flex">${btn('retry', 'もう一度', 'outline')}${link(i + 1 < u.qs.length && (!q[5]||q[5].film===u.qs[i+1][5]?.film) ? 'quiz/' + arg + '/' + (i + 1) : 'unit/' + arg, i + 1 < u.qs.length && (!q[5]||q[5].film===u.qs[i+1][5]?.film) ? '次の問題へ' : '単元に戻る', 'primary')}</div>
  ${d.ok ? btn('lucky', '偶然当たった', 'link') : `<p class="gap">どこでつまずいた？</p><div class="flex">${join(causes, (x) => btn('cause:' + x, x, d.cause === x ? 'selected' : 'outline'))}</div>${btn('accept', '同じ意味の答えだった・自己採点で正解にする', 'link')}${join(scope[arg][2], (x) => (byId[x] ? link('unit/' + x, '土台を確認　' + byId[x].title, 'link') : ''))}`}`
      : d.show
        ? `<p>説明に必要な理由や条件がそろった？</p><div class="flex">${btn('self:0', '見直す', 'outline')}${btn('self:1', '説明できた', 'primary')}</div>`
@@ -484,13 +485,13 @@ function judge(action, v) {
     d.end = true
     d.idx = state.events.length
     log(arg, d.ok, q[0], '演習', {
-      i: +param,film:q[5]?.film,kind:q[5]?.kind,
-      help: !!d.hint,
+      i:+param,film:q[5]?.film||baseFilm[arg][+param],kind:q[5]?.kind,
+      help: !!(d.hint||d.usedStep),
       self: !!d.show,
       value: d.value,
       ms: Date.now() - d.started,
     })
-    if (d.ok && !d.hint && state.last === arg && rank(arg) >= 2) state.last = null
+    if (d.ok && !d.hint && !d.usedStep && state.last === arg && rank(arg) >= 2) state.last = null
   }
   save()
   render()
@@ -514,7 +515,7 @@ function test() {
     return `<div class="narrow">${titleRow('テスト結果')}${section(n + ' / ' + t.list.filter((x) => !x.invalid).length + ' 問正解', sub('未採点 ' + un + '問'))}
  ${join(t.list, (x, i) => {
    let u = byId[x.id],
-     q = u.qs[x.i]
+     q = testQuestion(x)
    return box(
      `<b class="${x.ok ? 'good' : 'bad'}">${i + 1}. ${x.ok == null ? '自己採点' : x.ok ? '正解' : '復習'}</b><p class="question">${q[0]}</p>${sub('自分の答え　' + esc(x.value || '未解答'))}<div class="answer">${q[1].replace(/^※/, '').replaceAll('|', ' ／ ')}<p>${q[2]}</p></div>${criteria(q)}${related(q,u)}${x.ok == null ? row(btn('assess:' + i + ':0', '見直す', 'outline'), btn('assess:' + i + ':1', '説明できた', 'primary')) : ''}${link('unit/' + u.id, u.title, 'link')}<div>${btn('wrong:' + i, x.invalid ? '除外済み・集計に戻す' : '問題に疑問あり・集計から除外', 'link')}</div>`,
    )
@@ -522,7 +523,7 @@ function test() {
  ${btn('endTest', '結果を閉じる', 'primary space')}</div>`
   }
   const x = t.list[t.pos],
-    q = byId[x.id].qs[x.i]
+    q = testQuestion(x)
   return `<div class="narrow">${titleRow('テスト中', 'today', '<b id="time"></b>')}${box(`${sub(t.pos + 1 + ' / ' + t.list.length)}<p class="question">${q[0]}</p>${options(q,x,true)||`<textarea id="testValue" placeholder="答えを入力">${esc(x.value)}</textarea>`}${pad()}<div class="flex">${btn('flag', x.flag ? '見直しを解除' : 'あとで見直す', 'outline')}${t.pos < t.list.length - 1 ? btn('move:' + (t.pos + 1), '次の問題', 'primary') : btn('submit', '提出', 'primary')}</div>`, 'gap')}
  <div class="flex gap">${join(t.list, (e, i) => btn('move:' + i, (e.flag ? '☆' : '') + (i + 1) + (e.value ? ' ✓' : ''), t.pos === i ? 'selected' : 'outline'))}</div>${btn('submit', 'テストを提出する', 'link gap')}</div>`
 }
@@ -541,9 +542,9 @@ function begin() {
 }
 function testLog(x) {
   x.idx = state.events.length
-  log(x.id, x.ok, byId[x.id].qs[x.i][0], 'テスト', {
+  log(x.id,x.ok,testQuestion(x)[0],x.step?'第一手':'テスト',{
     invalid: !!x.invalid,
-    i: x.i, film:byId[x.id].qs[x.i][5]?.film,kind:byId[x.id].qs[x.i][5]?.kind,
+    i:x.i,film:testQuestion(x)[5]?.film||baseFilm[x.id][x.i],kind:testQuestion(x)[5]?.kind,
     value: x.value,
     self: !!x.self,
   })
@@ -554,7 +555,7 @@ function submit() {
   t.done = true
   modal.close()
   for (let x of t.list) {
-    let q = byId[x.id].qs[x.i]
+    let q = testQuestion(x)
     x.self = q[1].startsWith('※')
     if (!x.value || !x.self) {
       x.ok = matches(x.value || '', q[1])
@@ -727,6 +728,7 @@ function validRestore(s) {
   if (![s.goal, s.stars, s.recent].every((a) => a.every(unit))) return false
   if (!s.scores.every((a) => Array.isArray(a) && a.length === 3 && a.every((x) => typeof x === 'string')))
     return false
+  if (Object.keys(s).some(k=>['__proto__','prototype','constructor'].includes(k)))return false
   if (!s.notes.every((n) => unit(n.id) && typeof n.text === 'string')) return false
   if (
     !s.events.every(
@@ -756,7 +758,7 @@ function validRestore(s) {
     (!s.test.list?.length ||
       !Number.isInteger(s.test.pos) ||
       !s.test.list[s.test.pos] ||
-      s.test.list.some((x) => !unit(x.id) || !Number.isInteger(x.i) || !byId[x.id].qs[x.i]))
+      s.test.list.some((x) => !unit(x.id) || !Number.isInteger(x.i) || !byId[x.id].qs[x.i] || (x.step&&!stepsByQuestion[x.id+':'+x.i])))
   )
     return false
   if (
@@ -776,7 +778,7 @@ function validRestore(s) {
   )
     return false
   if(s.watch && (!dict(s.watch)||!Object.entries(s.watch).every(([id,p])=>/^[JMRSE]\d{2}-[\w-]+$/.test(id)&&dict(p)&&Number.isFinite(p.at)&&p.at>=0)))return false
-  if(s.lastFilm && typeof s.lastFilm!=='string')return false
+  if(s.lastFilm && !Object.hasOwn(films,s.lastFilm))return false
   return true
 }
 function backup() {
@@ -1031,12 +1033,24 @@ document.addEventListener('click', (e) => {
       state.reverse = !state.reverse
       state.liveDeck = null
       break
+    case 'openStep':
+      d.openStep=true
+      d.usedStep=true
+      break
+    case 'reason': {
+      if(d.reason!=null)return
+      d.reason=+v
+      const prompt=stepsByQuestion[arg+':'+param]
+      const f=films[baseFilm[arg][+param]]
+      log(arg,d.reason===1,byId[arg].qs[param][0]+'　'+prompt[0],'第一手',{i:+param,film:f.id,scene:f.first,kind:'第一手'})
+      break
+    }
     case 'pick':
       d.value=byId[arg].qs[param][5].opts[v]
       break
     case 'examOpt':{
       let x=state.test.list[state.test.pos]
-      x.value=byId[x.id].qs[x.i][5].opts[v]
+      x.value=testQuestion(x)[5].opts[v]
       break
     }
     case 'judge':
@@ -1190,7 +1204,7 @@ function multi() {
     d = (state.drafts[key] ||= {})
   return `<div class="narrow">${titleRow(c.title, 'challenge')}
  ${box(`<p class="lesson">${c.intro}</p><div class="flex gap">${join(c.qs, (_, i) => link('set/' + arg + '/' + i, '問' + (i + 1), i === +param ? 'selected' : 'outline'))}</div>`, 'gap')}
- ${box(`<p class="question">${q[0]}</p>${d.done ? `<b class="${d.ok ? 'good' : 'bad'}">${d.ok ? d.hint?'正解（ヒント使用）':d.show?'自己採点で正解':'正解！' : 'もう一度考えよう'}</b><p>自分の答え　${esc(d.value)}</p><div class="answer">答え　${q[1].split('|')[0]}<p class="lesson">${q[2]}</p></div>${alternate(q[4])}<div class="flex">${btn('setRetry', '解き直す', 'outline')}${+param < c.qs.length - 1 ? link('set/' + arg + '/' + (+param + 1), '次の問い', 'primary') : link('challenge', '一覧へ', 'primary')}</div>` : `<input id="multiValue" placeholder="答え">${d.hint ? `<p class="hint gap">${q[3]}</p>` : ''}<div class="flex gap">${btn('setJudge', '答え合わせ', 'primary')}${btn('setHint', 'ヒント', 'outline')}${btn('setSkip', '解説を見る', 'link')}</div>`}${pad()}`)}${link('unit/' + c.id, '関連する講義', 'link')}</div>`
+ ${box(`<p class="question">${q[0]}</p>${d.done ? `<b class="${d.ok ? 'good' : 'bad'}">${d.ok ? (d.hint||d.usedStep)?'正解（ヒント使用）':d.show?'自己採点で正解':'正解！' : 'もう一度考えよう'}</b><p>自分の答え　${esc(d.value)}</p><div class="answer">答え　${q[1].split('|')[0]}<p class="lesson">${q[2]}</p></div>${alternate(q[4])}<div class="flex">${btn('setRetry', '解き直す', 'outline')}${+param < c.qs.length - 1 ? link('set/' + arg + '/' + (+param + 1), '次の問い', 'primary') : link('challenge', '一覧へ', 'primary')}</div>` : `<input id="multiValue" placeholder="答え">${d.hint ? `<p class="hint gap">${q[3]}</p>` : ''}<div class="flex gap">${btn('setJudge', '答え合わせ', 'primary')}${btn('setHint', 'ヒント', 'outline')}${btn('setSkip', '解説を見る', 'link')}</div>`}${pad()}`)}${link('unit/' + c.id, '関連する講義', 'link')}</div>`
 }
 function schedule(u) {
   const daily = state.events.filter((e) => e.id === u.id && e.day === day() && e.type === '演習')

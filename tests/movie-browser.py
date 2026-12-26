@@ -24,7 +24,7 @@ with sync_playwright() as p:
  def ctl(a):page.locator('[data-player="'+a+'"]:visible').first.click()
  def go(h):
   ev('h=>jump(h)',h)
-  page.wait_for_function('h=>route===h.split("/")[0]&&arg===h.split("/")[1]&&param===h.split("/")[2]',arg=h)
+  page.wait_for_function('h=>route===h.split("/")[0]&&arg===h.split("/")[1]&&(route==="watch"||param===h.split("/")[2])',arg=h)
   if h.startswith('watch/'):page.wait_for_selector('.board:not(:empty)')
  def seek(t):ev('t=>{let e=document.querySelector("#seek");e.value=t;e.dispatchEvent(new Event("input"));e.dispatchEvent(new Event("change"))}',t)
  page.goto(url,wait_until='domcontentloaded',timeout=90000)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
  ctl('bookmark')
  page.reload()
  page.wait_for_selector('.board:not(:empty)')
- # An explicit /0 deep link must take precedence. A regular link resumes.
+ # Explicit start locations are consumed on first entry. The reloaded lesson resumes.
  seek(12.5);go('today');go('watch/M10-meet');page.reload();page.wait_for_selector('.board:not(:empty)')
  assert ev('Math.abs(+document.querySelector("#seek").value-12.5)<.05')
  assert ev('state.watch["M10-meet"].star&&state.speed===2')
@@ -129,7 +129,7 @@ with sync_playwright() as p:
  go('quiz/M10/'+str(idx));act('retry');act('hint');act('pick:0');act('judge')
  assert ev('state.events.at(-1).ok&&state.events.at(-1).help')
  go('test/first');act('begin')
- assert ev('state.test.list.every(x=>byId[x.id].qs[x.i][5].kind==="第一手")')
+ assert ev('state.test.list.every(x=>testQuestion(x)[5].kind==="第一手")')
  act('examOpt:0');act('submit');act('confirm');act('wrong:0')
  assert ev('state.test.done&&state.events[state.test.list[0].idx].invalid')
  act('endTest')
@@ -141,6 +141,7 @@ with sync_playwright() as p:
   go('today');act('settings');page.wait_for_function('document.querySelector("#offline").textContent.includes("単元")')
   if page.locator('[data-act="downloadFilms"]').count():
    act('downloadFilms')
+   page.wait_for_timeout(1500);print("offline state",ev('document.querySelector("#offline").textContent'),errors[:4])
    page.wait_for_function('document.querySelector("#offline").textContent.includes("57 / 57")',timeout=18000)
   context.set_offline(True)
   page.goto(url+'#watch/R10-moon');page.reload()

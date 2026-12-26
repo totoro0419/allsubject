@@ -1,3 +1,4 @@
+import skills from './japanese-skills.mjs'
 // unit + guide number, quotes with evidence, question and rival readings, then independent tasks.
 import extension from './japanese-more.mjs'
 export default function build(units,guides,readings){
@@ -34,5 +35,6 @@ J03.2;動詞を選び直して効果を比べる;雨が|降った|;雨が窓を|
 `.trim()
  for(const row of data.split('\n'))lesson(...row.split(';'))
  extension(lesson,readings)
+ skills(lesson)
  return out
 }

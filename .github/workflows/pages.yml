@@ -23,6 +23,10 @@ jobs:
           python3 tests/verify_challenges.py
           node studio/build.mjs
           node tests/films.mjs
+          python3 tests/verify_math_films.py
+          node tests/science-movies.mjs
+          node studio/social-verify.mjs
+          git diff --exit-code -- docs/renewal/content-inventory.csv docs/renewal/curriculum-coverage.csv
       - name: Prepare static app
         run: |
           mkdir public

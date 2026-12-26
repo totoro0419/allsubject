@@ -12,7 +12,27 @@ function mark(s,y,color,p){
   Array.from(text,(a,i)=>txt(start+(i+.5)*size,y,a,i>=pre.length&&i<pre.length+focus.length&&i<pre.length+len/size?color:dark,size)).join('')+
   (len>0?path('M'+x+' '+(y+8)+'h'+len,color):'')
 }
-export default function draw(art,t){
+export default function draw(art,t,lesson,i){
+ if(art[0]==='paragraph'){
+   const value=lesson.scenes[i].text
+   const width=value.length>155?26:23, rows=[]
+   for(let j=0;j<value.length;){
+     let end=Math.min(value.length,j+width)
+     if('、。！？」』）'.includes(value[end]))end++
+     if('「『（'.includes(value[end-1]))end--
+     rows.push(value.slice(j,end));j=end
+   }
+   const fs=Math.min(24,590/(width+1),286/(rows.length*1.48)),line=fs*1.48
+   let pos=0
+   return rows.map((s,j)=>{
+     const y=171+(j-(rows.length-1)/2)*line,x=28
+     const len=Math.min(s.length,Math.max(0,t*value.length*1.04-pos))
+     const col=len===0?grey:dark
+     pos+=s.length
+     return '<rect x="'+x+'" y="'+(y-fs*.86)+'" width="'+len*fs+'" height="'+(fs*1.14)+'" fill="#dceeff"/>'+
+      txt(x,y,s,col,fs,'start',590)
+   }).join('')
+ }
  const [stage,lines,axis,roles,conclusion,mode]=art
  const a=stage===0?ease(t*1.6):1,b=stage<1?0:stage===1?ease(t*1.55):1
  const compare=stage===2?ease(t*1.65):stage>2?1:0,move=stage===3?ease(t*1.45):stage>3?1:0
