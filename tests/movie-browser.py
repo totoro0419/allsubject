@@ -13,7 +13,7 @@ threading.Thread(target=s.serve_forever,daemon=True).start()
 url=os.getenv('BASE_URL','http://127.0.0.1:'+str(s.server_port)+'/allsubject/')
 errors=[]
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
+ browser=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'],proxy={'server':os.environ['HTTPS_PROXY']} if os.getenv('BASE_URL') and os.getenv('HTTPS_PROXY') else None)
  context=browser.new_context(viewport={'width':1024,'height':768},has_touch=True,ignore_https_errors=os.getenv('BASE_URL') is not None)
  page=context.new_page()
  page.on('pageerror',lambda e:(errors.append(str(e)),print('error',str(e))))
@@ -35,6 +35,7 @@ with sync_playwright() as p:
   result=ev("""async()=>{
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
    svg.setAttribute('viewBox','0 0 640 340');svg.setAttribute('width','640');svg.setAttribute('height','340')
+   const expected=svg.cloneNode(false),write=Cinema.boardWriter(svg)
    document.body.append(svg)
    let bad=[],seen=new Set(),n=0,chapters=0,of=0,overlaps=[]
    for(const u of units){
@@ -47,7 +48,10 @@ with sync_playwright() as p:
       chapters++
       for(const t of [.05,.52,.94]){
        n++
-       svg.innerHTML=draw(sc.art,t,l,sc.i)
+       const markup=draw(sc.art,t,l,sc.i)
+       expected.innerHTML=markup
+       write(markup,t===.05)
+       if(!svg.isEqualNode(expected))throw Error('board patch changed '+l.id+' '+sc.i+' '+t)
        const b=svg.getBoundingClientRect()
        let areas=[]
        for(const e of svg.querySelectorAll('text')){
@@ -75,6 +79,7 @@ with sync_playwright() as p:
   pathlib.Path(os.getenv('BOARDS','/tmp/allsubject-boards.json')).write_text(json.dumps(result,ensure_ascii=False))
   print('boards',result['n'],'overflow candidates',len(result['bad']),'overlap candidates',len(result['overlaps']))
   print(result['bad'][:8],result['overlaps'][:5])
+  assert not result['bad'] and not result['overlaps']
  if '--only-boards' in sys.argv:
   browser.close();sys.exit()
  go('watch/M10-meet/0')

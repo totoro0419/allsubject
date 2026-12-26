@@ -23,6 +23,7 @@ jobs:
           python3 tests/verify_challenges.py
           node studio/build.mjs
           node tests/films.mjs
+          node tests/numeric-answer.mjs
           python3 tests/verify_math_films.py
           node tests/science-movies.mjs
           node studio/social-verify.mjs
