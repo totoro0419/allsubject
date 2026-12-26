@@ -783,6 +783,17 @@ function observation(key,introCaption,t){
    rep(3,i=>{const u=(t*1.6+i/3)%1;return group(path('M0 -73Q60 0 0 73',sky,5),145+364*u,144,0,.76-.45*u)})+
    note('音源',110,223)+note('壁',556,272)
  case 'moon':
+  if(!focus){
+   // Two observations from Earth. Match the changing projected area to the
+   // viewing angle in the subsequent orbit diagram.
+   const disc=(x,a)=>group(dot(0,0,69,'#374e70')+
+     path('M0 -69 A69 69 0 0 1 0 69 A'+abs(69*cos(a))+' 69 0 0 '+(cos(a)>0?0:1)+' 0 -69Z','none',0,'#ffdb71'),x,153)
+   const advance=ramp(t,.22,.68)
+   return box(27,12,586,314,deep,14)+text(320,56,'地球から見た月の形',white,24)+
+     disc(158,.2*PI)+disc(482,(.2+.76*advance)*PI)+
+     arrow(268,153,285+83*advance,153,'#9fc8ff',4)+
+     text(158,275,'ある日の夕方',white,24)+text(482,275,advance===1?'十数日後':advance>0?'数日ごとに…':'同じ月が…',white,24)
+  }
   return box(70,29,500,224,deep,14)+sun(505,137,28)+rep(3,i=>arrow(445,93+i*44,360,93+i*44,gold,4))+
     dot(263,137,79,'#425877')+path('M263 58a79 79 0 0 1 0 158Z','none',0,'#ffdb71')+
     group(arrow(-105,0,-84,0,'#76d6ff',4),263,137,-63*p)+note('暗い側',148,76,white)

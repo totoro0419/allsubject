@@ -1211,9 +1211,6 @@ body:has(.studio) #toast {
     font-size: 1rem;
     padding: 8px 12px;
   }
-  .studio.has-panel.condensed .captions {
-    display: none;
-  }
   .studio .prompt {
     padding: 10px 3px 24px;
     max-height: none;
@@ -1389,5 +1386,16 @@ body:has(.studio) #toast {
   }
   .studio.has-panel .console .playbar > div {
     gap: 0;
+  }
+}
+
+/* When the prompt already prints the whole utterance, avoid three copies
+   (evidence diagram, subtitle, prompt) of the same question. */
+.studio.has-panel.condensed .captions {
+  display: none;
+}
+@media (min-width: 951px) and (min-height: 551px) and (orientation: landscape) {
+  .studio.has-panel.condensed .viewport {
+    height: clamp(215px, min(calc(100dvh - 246px), 41vw), 665px);
   }
 }

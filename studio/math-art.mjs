@@ -24,20 +24,24 @@ const runner=(x,y,c,dir,t)=>{
 }
 function meet([stage],t){
   const q=ramp(t,0,.75), chase=stage===3, ex=stage>=4
-  let m=stage===0 ? 0 : stage===1 ? q : stage===2 ? 1 : stage===3 ? q : stage===4 ? 0 :
+  let m=stage===0 ? 0 : stage===1 ? q : stage===2 ? 1+2*ramp(t,.34,.74) : stage===3 ? q : stage===4 ? 0 :
     stage===5 ? q : stage===6 ? 1+5*q : 6
   // Opposite directions, then same direction. Marks are distances on the same scale.
   const D=chase?180:ex?840:420, a=ex?80:60, b=ex?60:80
   const scale=520/(chase?260:D), x=60+a*m*scale, end=60+D*scale, X=end+(chase?1:-1)*b*m*scale
   const gap=Math.max(0,D-m*(chase?a-b:a+b)), met=gap<.01
   const info=stage===0?'両端から同時に歩く':stage===1?'２人の間は、どれだけ縮む？':stage===2?'進んだ２色の分だけ近づく':chase?'同じ向きなら、前の人も進む':stage===4?'公園と駅を１本の線で結ぶ':stage===5?'まず、１分間だけ動かす':stage===6?'１分ごとに同じだけ縮む':'出会った場所で確かめる'
+  // Keep the runners on the track. Their feet meet at a single mark.
+  const offset=chase?0:Math.max(0,14-(X-x)/2)
+  const sum=stage===2? (met?'３分後　180 ＋ 240 ＝ 420 m':'60 ＋ 80 ＝ 140 m'):null
   return center(info)+ruler(60,end,111,D+' m',ink)+
+    (stage===2?line(320,126,320,217,faint,2,'5 6')+text(320,242,'真ん中',ink,21):'')+
     line(60,190,580,190,faint,5)+seq(11,i=>line(60+52*i,189,60+52*i,197,faint,2))+
     rect(60,184,x-60,12,blue)+rect(Math.min(X,end),184,Math.abs(end-X),12,green)+
-    runner(x,180,blue,1,m)+runner(X,met?122:180,green,chase?1:-1,m)+
+    runner(x-offset,180,blue,1,m)+runner(X+offset,180,green,chase?1:-1,m)+
     (met?dot(X,190,9,red):line(x,206,X,206,red,4))+
     text(50,245,'毎分'+a+' m →',blue,23,'start')+text(590,245,(chase?'':'← ')+'毎分'+b+' m'+(chase?' →':''),green,23,'end')+
-    center(stage===1||stage===4?'':stage===2?'60 ＋ 80 ＝ 140 m':met?'480 ＋ 360 ＝ 840 m':Math.round(m*10)/10+' 分後　　間は '+Math.round(gap)+' m',311,red)
+    center(stage===1||stage===4?'':stage===2?sum:met?'480 ＋ 360 ＝ 840 m':Math.round(m*10)/10+' 分後　　間は '+Math.round(gap)+' m',311,red)
 }
 function swap([stage],t){
   const q=ease(t,.08,.74), n=stage===1?q:stage===2?1:stage===3?0:stage===4?q:stage===5?1+5*q:stage>5?6:0
