@@ -6,6 +6,7 @@ on:
       - '.github/workflows/pages.yml'
       - 'index.html'
       - 'sw.js'
+      - 'app/**'
       - 'math/tsurukame/**'
   workflow_dispatch:
 permissions:
@@ -20,12 +21,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check and stage the blackboard lesson
+      - name: Check and stage the learning map and blackboard lesson
         run: |
           node --check sw.js
-          for script in math/tsurukame/*.js; do node --check "$script"; done
-          mkdir -p public/math/tsurukame
+          for script in app/*.js math/tsurukame/*.js; do node --check "$script"; done
+          mkdir -p public/app public/math/tsurukame
           cp index.html sw.js public/
+          cp app/*.js app/*.css public/app/
           cp math/tsurukame/{index.html,board.css,chalk.js,lesson.js,player.js} public/math/tsurukame/
       - uses: actions/upload-pages-artifact@v4
         with:

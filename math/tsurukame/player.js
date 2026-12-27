@@ -46,14 +46,30 @@ function slate(){
 slate();
 const key='allsubject.math.M0503.v1';
 const read=()=>{try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}};
-let {resume=0,rate=1}=read(),pos=0,active=-1,playing=false,last=0,raf=0,dragging=false,wasPlaying=false,opened=false;
+let {resume=0,rate=1,lecture=resume}=read(),pos=0,active=-1,playing=false,last=0,raf=0,dragging=false,wasPlaying=false,opened=false;
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let duration=0;
 const scenes=course.map(s=>{const start=duration;duration+=s.length;return {...s,start,end:duration}});
 const at=t=>t>=duration?scenes.length-1:scenes.findIndex(s=>s.end>t);
-const saves=()=>{try{localStorage.setItem(key,JSON.stringify({resume,rate}))}catch{}};
+const saves=()=>{try{localStorage.setItem(key,JSON.stringify({resume,rate,lecture}))}catch{}};
 if(!Number.isFinite(resume)||resume<scenes[1].start||resume>=duration)resume=0;
+// The introduction and example share a lecture. The final recap belongs to challenge.
+const starts=[scenes[1].start,...scenes.filter(s=>s.gate).slice(1).map(s=>s.start)];
+const sectionAt=t=>starts.findLastIndex(start=>start<=t);
+if(!Number.isFinite(lecture)||sectionAt(lecture)!==0)lecture=0;
+let reported=-1;
+function notifyPart(part,finished){
+ if(part===0&&finished)lecture=0;
+ if(part<0||parent===window||location.origin==='null')return;
+ if(!finished&&part===reported)return;
+ reported=finished?-1:part;
+ parent.postMessage({type:'board-progress',part,finished},location.origin);
+}
+function advanceTo(t){
+ const part=sectionAt(pos);
+ if(part>=0&&pos<duration&&(t===duration||sectionAt(t)>part))notifyPart(part,true);
+}
 const groups=scenes.filter((s,i)=>i===0||s.part!==scenes[i-1].part);
 const bars=groups.map((s,i)=>{
  const end=groups[i+1]?.start||duration,el=document.createElement('i');
@@ -94,10 +110,12 @@ function display(t){
  else if($('next').disabled)$('next').disabled=false;
 }
 function savePosition(){
+ if(sectionAt(pos)===0)lecture=pos;
  if(active>0){resume=pos>=duration?0:pos;saves()}
 }
 function setPlaying(run){
  cancelAnimationFrame(raf);playing=run;
+ if(pos<duration)notifyPart(sectionAt(pos),false);
  const label=playing?'一時停止':pos>=duration?'最初から再生':scenes[active]?.gate?'解説を見る':'再生';
  $('toggle').innerHTML=icon(playing?'pause':pos>=duration?'replay':'play');
  $('toggle').setAttribute('aria-label',label);$('toggle').title=label+'（スペース）';
@@ -109,7 +127,10 @@ function tick(now){
  const s=scenes[active];
  if(t>=s.end){
    const stop=scenes.slice(active+1).find(v=>v.gate&&v.start<=t);
-   if(stop||t>=duration){display(stop?.start??duration);setPlaying(false);return}
+   if(stop||t>=duration){
+     const end=stop?.start??duration;
+     advanceTo(end);display(end);setPlaying(false);return
+   }
    savePosition();
  }
  display(t);raf=requestAnimationFrame(tick);
@@ -125,6 +146,7 @@ function toggle(){
 }
 function move(dir){
  const i=active+dir;
+ if(dir>0)advanceTo(scenes[i]?.start??duration);
  if(!scenes[i]){if(i>=scenes.length)go(duration);return}
  const next=scenes[i];
  if(!playing&&dir===1&&scenes[active].gate){go(next.start,true);return}
@@ -177,6 +199,10 @@ $('full').onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',fullIcon);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){continueAfterMenu=false;setPlaying(false)}});
+window.addEventListener('message',e=>{
+ if(parent===window||e.source!==parent||e.origin!==location.origin||e.data?.type!=='board-pause')return;
+ continueAfterMenu=false;wasPlaying=false;setPlaying(false);
+});
 window.addEventListener('pagehide',savePosition);
 window.addEventListener('keydown',e=>{
  if($('lab')||menu.open||e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;
@@ -185,4 +211,7 @@ window.addEventListener('keydown',e=>{
  const actions={ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),Space:toggle,KeyF:()=>$('full').click(),Home:()=>go(0),End:()=>go(duration),Escape:()=>{studio.classList.remove('expand');fullIcon()}};
  if(actions[e.code]){e.preventDefault();actions[e.code]()}
 });
-display(0);
+const entry=new URLSearchParams(location.search).get('part');
+if(entry==='0')go(lecture||starts[0],true);
+else if(/^[123]$/.test(entry))go(starts[Number(entry)]);
+else display(0);
