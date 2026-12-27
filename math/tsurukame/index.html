@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#153c34">
+<title>つるかめ算｜算数 第5章 和と差 · Allsubject</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <filter id="powder" x="-5%" y="-6%" width="110%" height="112%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".43" numOctaves="3" result="dust" seed="4"/>
+    <feDisplacementMap in="SourceGraphic" in2="dust" scale="2.48" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+    <feColorMatrix in="dust" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.75 1.75 0 0 -.69" result="bits"/>
+    <feComposite in="rough" in2="bits" operator="in"/>
+  </filter>
+ </defs>
+</svg>
+<main id="studio">
+ <div class="slate">
+ <canvas id="texture" aria-hidden="true"></canvas>
+ <header>
+  <div class="brand">
+    <svg viewBox="0 0 38 34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7Q12 7 18 13V30Q11 24 3 24ZM35 7Q26 7 20 13V30Q27 24 35 24ZM9 2Q15 3 19 8Q23 3 29 2"/></svg>
+    <span>Allsubject</span>
+  </div>
+  <span class="divider"></span><div id="crumb">算数 <span>／</span> 第5章　和と差</div>
+  <button id="menu" aria-haspopup="dialog"><span data-icon="list"></span>目次</button>
+ </header>
+ <section id="stage" aria-label="授業の黒板"></section>
+ <div id="pad" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+ </div>
+ <div class="ledge"></div>
+ <footer aria-label="講義の再生">
+  <div id="seekArea">
+    <div id="track"></div><input aria-label="再生位置" id="seek" type="range" min="0" value="0" step=".1">
+    <output id="preview" hidden></output>
+  </div>
+  <div class="controls">
+    <button id="prev" title="前の板書（←）" aria-label="前の板書" data-icon="prev"></button>
+    <button id="toggle" title="再生（スペース）" aria-label="再生" data-icon="play"></button>
+    <button id="next" title="次の板書（→）" aria-label="次の板書" data-icon="next"></button>
+    <div class="time"><span id="time">0:00</span> <span class="slash">/</span> <span id="total"></span></div>
+    <button id="location" aria-haspopup="dialog"><span id="place"></span><span data-icon="up"></span></button>
+    <div class="spacer"></div>
+    <button id="replay" title="今の場面をもう一度" aria-label="今の場面をもう一度" data-icon="replay"></button>
+    <label class="rate"><span id="speedLabel">1×</span>
+      <select id="speed" aria-label="再生速度"><option value="0.5">0.5倍</option><option value="0.75">0.75倍</option><option selected value="1">1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option><option value="2.5">2.5倍</option><option value="3">3倍</option></select>
+    </label>
+    <button id="full" data-icon="full" title="全画面（F）" aria-label="全画面"></button>
+  </div>
+ </footer>
+ <dialog id="chapters" aria-labelledby="menuTitle">
+   <div class="sheetTitle"><h2 id="menuTitle">授業の目次</h2><button id="close" data-icon="close" aria-label="閉じる"></button></div>
+   <div id="rows"></div>
+ </dialog>
+</main>
+<script src="chalk.js"></script>
+<script src="lesson.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
