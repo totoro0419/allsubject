@@ -1,0 +1,44 @@
+name: Publish Allsubject
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'index.html'
+      - 'sw.js'
+      - 'math/tsurukame/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: allsubject-pages
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check and stage the blackboard lesson
+        run: |
+          node --check sw.js
+          for script in math/tsurukame/*.js; do node --check "$script"; done
+          mkdir -p public/math/tsurukame
+          cp index.html sw.js public/
+          cp math/tsurukame/{index.html,board.css,chalk.js,lesson.js,player.js} public/math/tsurukame/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
