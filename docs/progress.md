@@ -2,7 +2,9 @@
 
 2026-12-27　M0503つるかめ算だけを無音の[動く黒板](../math/tsurukame/)として試作。先行原稿の4問を使い、[授業演出と操作](design.md)を記録した。監修前で、地図と他単元への展開は保留。
 
-- 本体はmainの `math/tsurukame/`。公開用のgh-pagesには同じ5ファイルだけを追加する。旧トップと旧教材を差し替えない。
+- 本体はmainの [math/tsurukame](../math/tsurukame/)（eecef17）。旧アプリの公開を終了してこの講義のみ公開する旨を依頼者に確認した。旧gh-pagesブランチへの5ファイル追加だけでは公開されず、履歴で確認したGitHub Actions経由の公開に復帰。今後の配信元はmainの [pages.yml](../.github/workflows/pages.yml)。gh-pagesブランチは公開元ではない。
+- d02f980 の[配信実行](https://github.com/totoro0419/allsubject/actions/runs/52065227800)でprepare、deployの成功を確認。配信は講義5ファイル、ルートの入口、旧サービスワーカーを解除するスクリプトのみ。旧版のキャッシュを使っていたブラウザでは[トップ](https://totoro0419.github.io/allsubject/)の再読み込みで[講義](https://totoro0419.github.io/allsubject/math/tsurukame/)に切り替わった。既存の個人データは消去しない。
+- 公開先で表紙、再生、例題での停止、解説への移動、目次のリンク、札4枚を替えて32点になる操作を確認。オフライン用の単体HTMLでもスマホ幅・タッチで同じ操作とチャレンジへの移動を検査した。
 - `python3 tests/check_math.py` で既存原稿を再検査。Node.js・Playwright環境で `node tests/check_tsurukame.cjs` を実行した。Chromiumを別途指定する場合は環境変数 `CHROMIUM_PATH` を使う。
 - Chromium 158で34場面、原稿4問の照合、出題時の停止、解説再開、再生速度と位置の復元、目次、板書移動、10枚の操作、全画面、再生終了までを検査。320×568〜1480×650を含む15寸法で領域の重なり・はみ出しを検査した。端末はエミュレーション。図の読み合わせで失点と配点の混同、1問と2問の幅、答えの早出し、図中文字と目盛りの重なりを修正。実機での評価、児童の試解、依頼者の監修は未実施。
 
