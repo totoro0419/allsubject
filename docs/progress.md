@@ -2,6 +2,7 @@
 
 2026-12-27　[学習マップ B 案](design.md)を実装。ルートを章一覧・学習マップ・単元詳細に変更し、[つるかめ算](../math/tsurukame/)の講義・確認・応用・チャレンジと接続。算数18章122単元、理科58章303項目、社会48章222各論は目次・検索に対応。講義の試作は M0503 のみ。他の単元の講義、国語の目次は準備中。新しい授業の量産は監修後。
 
+- 3c57da3 の [Pages 配信](https://github.com/totoro0419/allsubject/actions/runs/52068337372) が成功。[公開版](https://totoro0419.github.io/allsubject/) で第5章の3列表示、既存の保存位置から例題の再生、マップ復帰後の選択単元と再開ボタンを確認。
 - ローカル HTTP 環境で Node.js と Playwright の tests/check_map.cjs を実行。全124章の配置と件数、検索、ドラッグ後の誤選択防止、拡縮、途中再開、位置復元、解答・結果の再表示、復習、ピンチ、シート開閉と7画面寸法を Chromium で検査。既存の tests/check_tsurukame.cjs も再検査。実機と児童の試用は未確認。
 - 再検査はリポジトリ直下で python3 -m http.server 8712 を起動し、別の端末で node tests/check_map.cjs を実行する。MAP_URL と CHROMIUM_PATH で検査先やブラウザを変更できる。公開は main の Pages ワークフローを使う。
 
